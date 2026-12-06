@@ -5,7 +5,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 const invoke: typeof tauriInvoke =
   import.meta.env.VITE_DEMO === "1"
     ? (cmd, args) =>
-        cmd.startsWith("open_connection_") || cmd === "parse_connection_string"
+        cmd.startsWith("open_connection_") || cmd === "parse_connection_string" || cmd === "to_extended_json"
           ? tauriInvoke(cmd, args) // window management and pure parsing stay real in demo mode
           : import("./demo").then((m) => m.demoInvoke(cmd, args as Record<string, unknown>))
     : tauriInvoke;
@@ -129,6 +129,7 @@ export const api = {
   countDocuments: (id: string, db: string, collection: string, filter: string) =>
     invoke<number>("count_documents", { id, db, collection, filter }),
   formatDocument: (text: string) => invoke<string>("format_document", { text }),
+  toExtendedJson: (text: string) => invoke<string>("to_extended_json", { text }),
 
   insertDocument: (id: string, db: string, collection: string, text: string) =>
     invoke<string>("insert_document", { id, db, collection, text }),

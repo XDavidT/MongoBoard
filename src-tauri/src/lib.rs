@@ -74,6 +74,7 @@ pub fn run() {
             commands::find,
             commands::count_documents,
             commands::format_document,
+            commands::to_extended_json,
             commands::insert_document,
             commands::replace_document,
             commands::delete_document,
@@ -84,6 +85,15 @@ pub fn run() {
 }
 
 fn build_menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let find = MenuItemBuilder::with_id("find", "Find…")
+        .accelerator("CmdOrCtrl+F")
+        .build(app)?;
+    let find_next = MenuItemBuilder::with_id("find-next", "Find Next")
+        .accelerator("CmdOrCtrl+G")
+        .build(app)?;
+    let find_prev = MenuItemBuilder::with_id("find-prev", "Find Previous")
+        .accelerator("CmdOrCtrl+Shift+G")
+        .build(app)?;
     let manager = MenuItemBuilder::with_id("connection-manager", "Connection Manager…")
         .accelerator("CmdOrCtrl+Shift+C")
         .build(app)?;
@@ -142,6 +152,10 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::copy(app, None)?,
             &PredefinedMenuItem::paste(app, None)?,
             &PredefinedMenuItem::select_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &find,
+            &find_next,
+            &find_prev,
         ],
     )?;
     let data = Submenu::with_items(

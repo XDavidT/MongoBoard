@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, errorText, FindResult, ProfileView } from "../api";
-import { TreeView } from "./TreeView";
+import { api, errorText, FindResult, ProfileView, TreeNode } from "../api";
+import { TreeView, type FieldInfo, type TreeHit } from "./TreeView";
+import { ContextMenu, copyText, type MenuItem } from "./ContextMenu";
+import { Highlight, countMatches } from "./Highlight";
 import { DocPanel, PanelMode } from "./DocPanel";
-import { Plus } from "./Icons";
+import { Close, Plus, Search } from "./Icons";
 
 type ViewMode = "tree" | "json";
 const NEW_DOC = "{\n  \n}";
@@ -35,6 +37,70 @@ export function CollectionView({ profile, db, collection, active }: Props) {
   const [selectedDoc, setSelectedDoc] = useState<number | null>(null);
   const [panel, setPanel] = useState<PanelMode | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Find in results (⌘F)
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [hit, setHit] = useState(0);
+  const findInput = useRef<HTMLInputElement>(null);
+  const resultsBox = useRef<HTMLDivElement>(null);
+  const q = findOpen ? findQuery : "";
+
+  type Match = { doc: number; tree?: TreeHit; occ?: number };
+  const matches = useMemo<Match[]>(() => {
+    if (!q || !result) return [];
+    const out: Match[] = [];
+    if (viewMode === "json") {
+      result.docs.forEach((d, i) => {
+        const n = countMatches(d.shell, q);
+        for (let k = 0; k < n; k++) out.push({ doc: i, occ: k });
+      });
+    } else {
+      const walk = (node: TreeNode, path: string, doc: number) => {
+        for (const part of ["key", "value"] as const) {
+          const n = countMatches(node[part], q);
+          for (let k = 0; k < n; k++) out.push({ doc, tree: { path, part, occ: k } });
+        }
+        node.children?.forEach((c, i) => walk(c, `${path}/${i}`, doc));
+      };
+      result.docs.forEach((d, i) => walk(d.tree, `d${i}`, i));
+    }
+    return out;
+  }, [q, result, viewMode]);
+  const current = matches.length ? matches[Math.min(hit, matches.length - 1)] : null;
+
+  useEffect(() => setHit(0), [findQuery, viewMode]);
+
+  // Reveal the current match: expand its parents, select its document, scroll to it.
+  useEffect(() => {
+    if (!current) return;
+    setSelectedDoc(current.doc);
+    if (current.tree) {
+      const segs = current.tree.path.split("/");
+      setExpanded((e) => {
+        const next = new Set(e);
+        for (let i = 1; i < segs.length; i++) next.add(segs.slice(0, i).join("/"));
+        return next;
+      });
+    }
+    requestAnimationFrame(() =>
+      resultsBox.current?.querySelector("[data-current]")?.scrollIntoView({ block: "center", inline: "nearest" }),
+    );
+  }, [current]);
+
+  const openFind = () => {
+    setFindOpen(true);
+    requestAnimationFrame(() => {
+      findInput.current?.focus();
+      findInput.current?.select();
+    });
+  };
+  const step = (dir: 1 | -1) => {
+    if (!findOpen) return openFind();
+    if (matches.length) setHit((h) => (h + dir + matches.length) % matches.length);
+  };
+
+  const [menu, setMenu] = useState<{ x: number; y: number; doc: number; field: FieldInfo | null } | null>(null);
 
   const writable = !profile.readOnly;
   const confirmWrites = profile.tag === "production" && profile.confirmProdWrites;
@@ -103,9 +169,40 @@ export function CollectionView({ profile, db, collection, active }: Props) {
   const startDuplicate = () => writable && selected && setPanel({ kind: "duplicate", text: selected.shellWithoutId });
   const startDelete = () => writable && selected?.id && setPanel({ kind: "delete", docId: selected.id, label: selected.id });
 
+  async function copy(text: string, what: string) {
+    try {
+      await copyText(text);
+      flash(`Copied ${what}`);
+    } catch (e) {
+      setQueryError(errorText(e));
+    }
+  }
+
+  function menuItems(docIndex: number, field: FieldInfo | null): MenuItem[] {
+    const d = result?.docs[docIndex];
+    if (!d) return [];
+    const items: MenuItem[] = [
+      { label: "Copy document as JSON", onSelect: async () => copy(await api.toExtendedJson(d.shell), "document as JSON") },
+      { label: "Copy document (shell syntax)", onSelect: () => copy(d.shell, "document") },
+    ];
+    if (field) {
+      items.push("separator");
+      if (field.scalar) items.push({ label: "Copy value", onSelect: () => copy(field.value, "value") });
+      items.push({ label: `Copy field path (${field.path})`, onSelect: () => copy(field.path, "field path") });
+    }
+    if (d.id) items.push({ label: "Copy _id", onSelect: () => copy(d.id!, "_id") });
+    items.push(
+      "separator",
+      { label: "Edit document…", disabled: !writable || !d.id, onSelect: () => setPanel({ kind: "edit", docId: d.id!, text: d.shell, label: d.id! }) },
+      { label: "Duplicate document…", disabled: !writable, onSelect: () => setPanel({ kind: "duplicate", text: d.shellWithoutId }) },
+      { label: "Delete document…", danger: true, disabled: !writable || !d.id, onSelect: () => setPanel({ kind: "delete", docId: d.id!, label: d.id! }) },
+    );
+    return items;
+  }
+
   // Menu bar shortcuts, for the visible tab only.
-  const handlers = useRef({ runQuery, startAdd, startEdit, skip });
-  handlers.current = { runQuery, startAdd, startEdit, skip };
+  const handlers = useRef({ runQuery, startAdd, startEdit, skip, openFind, step });
+  handlers.current = { runQuery, startAdd, startEdit, skip, openFind, step };
   useEffect(() => {
     if (!active) return;
     const un = listen<string>("menu", (e) => {
@@ -114,6 +211,9 @@ export function CollectionView({ profile, db, collection, active }: Props) {
       if (e.payload === "refresh") h.runQuery(h.skip, true);
       if (e.payload === "add-document") h.startAdd();
       if (e.payload === "edit-document") h.startEdit();
+      if (e.payload === "find") h.openFind();
+      if (e.payload === "find-next") h.step(1);
+      if (e.payload === "find-prev") h.step(-1);
     });
     return () => {
       un.then((f) => f());
@@ -226,9 +326,43 @@ export function CollectionView({ profile, db, collection, active }: Props) {
         </div>
       </div>
 
+      {findOpen && (
+        <div className="row find-bar" role="search">
+          <label className="row input" style={{ flex: "0 1 360px", height: 28, gap: 8, color: "var(--muted)" }}>
+            <Search />
+            <input
+              ref={findInput}
+              aria-label="Find in results"
+              placeholder={viewMode === "json" ? "Find in JSON" : "Find in keys and values"}
+              value={findQuery}
+              spellCheck={false}
+              onChange={(e) => setFindQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  step(e.shiftKey ? -1 : 1);
+                }
+                if (e.key === "Escape") setFindOpen(false);
+              }}
+              style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", outline: "none", fontSize: 12, color: "var(--text)" }}
+            />
+          </label>
+          <span className="muted" style={{ fontSize: 12, minWidth: 70 }} aria-live="polite">
+            {findQuery ? (matches.length ? `${Math.min(hit, matches.length - 1) + 1} of ${matches.length}` : "No matches") : ""}
+          </span>
+          <button className="btn ghost icon-btn" aria-label="Previous match (⇧⌘G)" disabled={!matches.length} onClick={() => step(-1)}>‹</button>
+          <button className="btn ghost icon-btn" aria-label="Next match (⌘G)" disabled={!matches.length} onClick={() => step(1)}>›</button>
+          <span className="muted" style={{ fontSize: 11 }}>Searches the documents on this page</span>
+          <span className="spacer" />
+          <button className="btn ghost icon-btn" aria-label="Close find" onClick={() => setFindOpen(false)}>
+            <Close size={12} />
+          </button>
+        </div>
+      )}
+
       <div className="row" style={{ flex: 1, minHeight: 0, alignItems: "stretch", gap: 0 }}>
         <div className="col" style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ flex: 1, overflow: "auto" }}>
+          <div ref={resultsBox} style={{ flex: 1, overflow: "auto" }}>
             {queryError && (
               <div className="banner error selectable" style={{ margin: 16 }}>
                 {queryError}
@@ -249,6 +383,8 @@ export function CollectionView({ profile, db, collection, active }: Props) {
                 }
                 selectedDoc={selectedDoc}
                 onSelectDoc={setSelectedDoc}
+                find={q ? { query: q, current: current?.tree ?? null } : undefined}
+                onRowContextMenu={(e, doc, field) => setMenu({ x: e.clientX, y: e.clientY, doc, field })}
                 onOpenDoc={(i) => {
                   setSelectedDoc(i);
                   const d = result.docs[i];
@@ -262,10 +398,15 @@ export function CollectionView({ profile, db, collection, active }: Props) {
                   <pre
                     key={i}
                     onClick={() => setSelectedDoc(i)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setSelectedDoc(i);
+                      setMenu({ x: e.clientX, y: e.clientY, doc: i, field: null });
+                    }}
                     className="mono selectable json-doc"
                     style={{ borderColor: i === selectedDoc ? "var(--accent)" : "var(--border)" }}
                   >
-                    {d.shell}
+                    <Highlight text={d.shell} query={q} currentIndex={current && current.doc === i ? current.occ : undefined} />
                   </pre>
                 ))}
               </div>
@@ -282,6 +423,7 @@ export function CollectionView({ profile, db, collection, active }: Props) {
             {!writable && <span>Read-only connection</span>}
           </div>
         </div>
+        {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.doc, menu.field)} onClose={() => setMenu(null)} />}
         {panel && (
           <DocPanel
             key={JSON.stringify(panel)}

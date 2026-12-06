@@ -360,6 +360,14 @@ pub fn parse_connection_string(uri: String) -> crate::profiles::ParsedUri {
     crate::profiles::parse_connection_string(&uri)
 }
 
+/// Convert a document in shell syntax to standard JSON (relaxed Extended JSON), for "Copy as JSON".
+#[tauri::command]
+pub fn to_extended_json(text: String) -> AppResult<String> {
+    let doc = crate::shell_json::parse_document(&text)?;
+    let value = bson::Bson::Document(doc).into_relaxed_extjson();
+    serde_json::to_string_pretty(&value).map_err(|e| AppError::msg(e.to_string()))
+}
+
 /// Parse + reformat shell JSON without touching the database (editor "Format"/validation).
 #[tauri::command]
 pub fn format_document(text: String) -> AppResult<String> {
@@ -428,4 +436,23 @@ pub async fn drop_database(
 ) -> AppResult<()> {
     writable(&store, id)?;
     mongo::drop_database(&sessions.get(id).await?, &db).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copies_as_standard_json() {
+        let json = to_extended_json(
+            r#"{ _id: ObjectId("6735a1f0c2e4b81a9d0f3e21"), n: 5, big: NumberLong(7), when: ISODate("2026-11-19T14:30:00Z"), tags: ["a"] }"#.into(),
+        )
+        .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(v["_id"]["$oid"], "6735a1f0c2e4b81a9d0f3e21");
+        assert_eq!(v["n"], 5);
+        assert_eq!(v["big"], 7);
+        assert_eq!(v["when"]["$date"], "2026-11-19T14:30:00Z");
+        assert_eq!(v["tags"][0], "a");
+    }
 }

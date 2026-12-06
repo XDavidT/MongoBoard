@@ -69,6 +69,8 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 - `{ }` **JSON view** in mongosh-style shell syntax
 - 🔎 **Filter, projection, sort and limit** with full shell syntax: `ObjectId("…")`, `ISODate("…")`, `/regex/i`, unquoted keys
 - 📄 Paging with exact counts and query timing
+- 🔎 **Find in results** (`⌘F`) across the Tree and JSON views, auto-expanding collapsed fields
+- 🖱️ **Right-click** a document or field to copy it as JSON, copy a value, field path or `_id`, or edit / duplicate / delete
 
 ### ✏️ Edit safely
 - ➕ **Add**, ✏️ **Edit**, 📑 **Duplicate** and 🗑️ **Delete**, one selected document at a time
@@ -80,7 +82,7 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 
 ### 🍎 Feels like a Mac app
 - 🌗 **Light & dark mode** follow your macOS appearance automatically
-- ⌨️ Menu bar and shortcuts: `⌘N` new connection, `⌘⇧C` Connection Manager, `⌘↵` run query, `⌘E` edit, `⌘S` save
+- ⌨️ Menu bar and shortcuts: `⌘N` new connection, `⌘⇧C` Connection Manager, `⌘↵` run query, `⌘F` find, `⌘E` edit, `⌘S` save
 - 🔄 **Self-updating**: new versions download in the background from GitHub Releases (signed and verified), then one click to restart
 - 🪶 Small and fast: ~16 MB universal build (Apple Silicon + Intel), no Electron
 
