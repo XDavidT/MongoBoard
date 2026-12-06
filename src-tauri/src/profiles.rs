@@ -60,6 +60,11 @@ pub struct Profile {
     pub default_database: Option<String>,
     #[serde(default)]
     pub last_used: Option<i64>,
+    /// Whether a password is stored in the Keychain. Kept here so listing connections
+    /// never has to touch the Keychain (each read can trigger a macOS prompt).
+    /// `None` = unknown (profiles saved before 0.1.7).
+    #[serde(default)]
+    pub password_saved: Option<bool>,
 }
 
 fn default_true() -> bool {
@@ -487,6 +492,7 @@ mod tests {
             confirm_prod_writes: true,
             default_database: None,
             last_used: None,
+            password_saved: None,
         };
         store.upsert(p.clone()).unwrap();
         let reloaded = ProfileStore::load(path);

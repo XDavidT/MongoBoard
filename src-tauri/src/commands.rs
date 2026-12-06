@@ -30,9 +30,9 @@ pub struct ProfileView {
     pub has_password: bool,
 }
 
+/// No Keychain access here: listing connections must never trigger a macOS password prompt.
 fn view(p: Profile) -> ProfileView {
-    let has_password =
-        p.auth == AuthKind::Password && secrets::get_password(p.id).ok().flatten().is_some();
+    let has_password = p.auth == AuthKind::Password && p.password_saved.unwrap_or(true);
     ProfileView {
         profile: p,
         has_password,
@@ -89,17 +89,27 @@ pub fn save_profile(
     store: State<'_, ProfileStore>,
     input: ProfileInput,
 ) -> AppResult<ProfileView> {
-    let (profile, password) = normalise(input);
+    let (mut profile, password) = normalise(input);
     if profile.uri.trim().is_empty() {
         return Err(AppError::msg("Connection string is required"));
     }
+    let previously_saved = store.get(profile.id).and_then(|p| p.password_saved);
     match (&profile.auth, password) {
-        (AuthKind::Password, Some(p)) if p.is_empty() => secrets::delete_password(profile.id)?,
-        (AuthKind::Password, Some(p)) => secrets::set_password(profile.id, &p)?,
-        (AuthKind::Password, None) => {}
-        // No password needed any more: remove a stale one, best effort.
+        (AuthKind::Password, Some(p)) if p.is_empty() => {
+            secrets::delete_password(profile.id)?;
+            profile.password_saved = Some(false);
+        }
+        (AuthKind::Password, Some(p)) => {
+            secrets::set_password(profile.id, &p)?;
+            profile.password_saved = Some(true);
+        }
+        (AuthKind::Password, None) => profile.password_saved = previously_saved,
+        // No password needed any more: remove a stale one (only if there may be one).
         _ => {
-            let _ = secrets::delete_password(profile.id);
+            if previously_saved != Some(false) {
+                let _ = secrets::delete_password(profile.id);
+            }
+            profile.password_saved = Some(false);
         }
     }
     store.upsert(profile.clone())?;
@@ -117,8 +127,14 @@ pub fn duplicate_profile(
     copy.id = Uuid::new_v4();
     copy.name = format!("{} copy", copy.name);
     copy.last_used = None;
-    if let Some(pw) = secrets::get_password(id)? {
-        secrets::set_password(copy.id, &pw)?;
+    let source_saved = copy.password_saved;
+    copy.password_saved = Some(false);
+    // Only touch the Keychain when the source connection may have a password.
+    if copy.auth == AuthKind::Password && source_saved != Some(false) {
+        if let Some(pw) = secrets::get_password(id)? {
+            secrets::set_password(copy.id, &pw)?;
+            copy.password_saved = Some(true);
+        }
     }
     store.upsert(copy.clone())?;
     let _ = app.emit(PROFILES_CHANGED, ());

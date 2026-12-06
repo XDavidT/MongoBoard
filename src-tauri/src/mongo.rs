@@ -407,6 +407,7 @@ mod integration {
             confirm_prod_writes: true,
             default_database: None,
             last_used: None,
+            password_saved: None,
         }
     }
 

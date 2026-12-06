@@ -33,3 +33,4 @@ CI runs the same checks (with a real `mongo:8` container) on every pull request.
 2. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and merge to `main`.
 3. The **Release** workflow notices the new version, creates the `vX.Y.Z` tag, builds the universal `.dmg` and publishes the release (with notes from the changelog). Pushing a `vX.Y.Z` tag yourself works too.
 4. Automatic updates need two repository secrets: `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the key that matches `plugins.updater.pubkey` in `tauri.conf.json`). Without them the release is still published, but installed apps won't be offered it.
+5. Code signing: `MACOS_SIGNING_CERT_P12` (base64 .p12) and `MACOS_SIGNING_CERT_PASSWORD` hold the self-signed "MongoBoard Code Signing" certificate. Every release must use the same certificate so macOS keeps Keychain access across updates.

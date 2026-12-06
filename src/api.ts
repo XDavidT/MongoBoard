@@ -27,6 +27,7 @@ export interface Profile {
   confirmProdWrites: boolean;
   defaultDatabase?: string | null;
   lastUsed?: number | null;
+  passwordSaved?: boolean | null;
 }
 
 export interface ProfileView extends Profile {
