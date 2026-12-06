@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.7] - 2026-12-06
+
+### Fixed
+- 🔑 macOS no longer asks for Keychain access after every update. Releases are now signed with the same MongoBoard certificate, so "Always Allow" keeps working across updates. (You'll be asked once more when updating to 0.1.7.)
+- Listing connections no longer reads the Keychain; it's only used when connecting, testing or duplicating.
+
 ## [0.1.6] - 2026-12-06
 
 ### Added
@@ -49,6 +55,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - 🌗 Light and dark mode following macOS
 - 📦 Universal macOS build (Apple Silicon + Intel) published on GitHub Releases
 
+[0.1.7]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.7
 [0.1.6]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.6
 [0.1.5]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.5
 [0.1.4]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.4
