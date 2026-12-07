@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.9] - 2026-12-07
+
+### Added
+- 🔎 **Search while editing**: a Search button in the edit panel, and `⌘F` searches the document being edited whenever the editor is open. Includes next/previous, match case, regex and replace. If you were searching the results, the editor opens with that search already applied.
+
 ## [0.1.8] - 2026-12-07
 
 ### Fixed
@@ -60,6 +65,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - 🌗 Light and dark mode following macOS
 - 📦 Universal macOS build (Apple Silicon + Intel) published on GitHub Releases
 
+[0.1.9]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.9
 [0.1.8]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.8
 [0.1.7]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.7
 [0.1.6]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.6

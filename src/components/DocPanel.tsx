@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { api, errorText } from "../api";
-import { Close } from "./Icons";
+import { Close, Search } from "./Icons";
 import { CodeEditor } from "./CodeEditor";
 
 export type PanelMode =
@@ -16,11 +16,14 @@ interface Props {
   namespace: string;
   onClose: () => void;
   onSubmit: (text: string) => Promise<string>;
+  /** Text being searched in the results; the editor opens its search with it. */
+  initialSearch?: string;
 }
 
 const TITLES = { add: "Add document", edit: "Edit document", duplicate: "Duplicate document", delete: "Delete document?" };
 
-export function DocPanel({ mode, confirmWrites, namespace, onClose, onSubmit }: Props) {
+export function DocPanel({ mode, confirmWrites, namespace, onClose, onSubmit, initialSearch }: Props) {
+  const editorApi = useRef<{ openSearch: (text?: string) => void } | null>(null);
   const [text, setText] = useState(mode.kind === "delete" ? "" : mode.text);
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
@@ -98,6 +101,9 @@ export function DocPanel({ mode, confirmWrites, namespace, onClose, onSubmit }: 
               {mode.kind === "edit" ? "Replaces the whole document (matched by _id)" : mode.kind === "duplicate" ? "Inserted as a new document with a new _id" : "Inserted as a new document"}
             </span>
             <span className="spacer" />
+            <button className="btn" style={{ height: 24 }} onClick={() => editorApi.current?.openSearch()} title="Search in this document (⌘F)">
+              <Search size={12} /> Search
+            </button>
             <button className="btn" style={{ height: 24 }} onClick={format}>Format</button>
           </div>
           <CodeEditor
@@ -108,6 +114,8 @@ export function DocPanel({ mode, confirmWrites, namespace, onClose, onSubmit }: 
               setArmed(false);
             }}
             onSave={() => submitRef.current()}
+            onReady={(api) => (editorApi.current = api)}
+            initialSearch={initialSearch || undefined}
           />
           <span className="muted" style={{ fontSize: 11 }}>
             Shell syntax works: ObjectId("…"), ISODate("…"), NumberLong(…), unquoted keys.

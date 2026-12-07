@@ -4,7 +4,7 @@ import { basicSetup } from "codemirror";
 import { EditorView, keymap } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { javascript } from "@codemirror/lang-javascript";
-import { openSearchPanel } from "@codemirror/search";
+import { openSearchPanel, search, SearchQuery, setSearchQuery } from "@codemirror/search";
 
 interface Props {
   value: string;
@@ -12,6 +12,15 @@ interface Props {
   /** ⌘S inside the editor. */
   onSave?: () => void;
   ariaLabel: string;
+  /** Gives the parent an `openSearch(text?)` function (for a Search button). */
+  onReady?: (api: { openSearch: (text?: string) => void }) => void;
+  /** Open the search panel right away with this text (e.g. the results search). */
+  initialSearch?: string;
+}
+
+function openSearch(v: EditorView, text?: string) {
+  if (text) v.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: text, caseSensitive: false })) });
+  openSearchPanel(v);
 }
 
 // Colours come from the app's CSS variables, so light/dark follows macOS.
@@ -30,6 +39,14 @@ const theme = EditorView.theme({
   ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--t-bool)", color: "var(--bg)" },
   ".cm-panels": { backgroundColor: "var(--panel-2)", color: "var(--text)", borderTop: "1px solid var(--border)" },
   ".cm-panels input, .cm-panels button": { fontSize: "12px" },
+  ".cm-panel.cm-search": { padding: "6px 8px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px" },
+  ".cm-panel.cm-search input.cm-textfield": {
+    background: "var(--input)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: "5px", padding: "3px 6px",
+  },
+  ".cm-panel.cm-search button.cm-button": {
+    backgroundImage: "none", background: "var(--hover)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: "5px", padding: "2px 8px",
+  },
+  ".cm-panel.cm-search label": { fontSize: "11.5px", color: "var(--text-2)" },
   ".cm-tooltip": { backgroundColor: "var(--bg)", border: "1px solid var(--border)" },
 });
 
@@ -37,7 +54,7 @@ const theme = EditorView.theme({
  * CodeMirror editor for shell-syntax documents. Renders only the visible lines, so
  * very large documents stay responsive (a plain <textarea> can freeze in WKWebView).
  */
-export function CodeEditor({ value, onChange, onSave, ariaLabel }: Props) {
+export function CodeEditor({ value, onChange, onSave, ariaLabel, onReady, initialSearch }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const callbacks = useRef({ onChange, onSave });
@@ -61,6 +78,7 @@ export function CodeEditor({ value, onChange, onSave, ariaLabel }: Props) {
             },
           ]),
           basicSetup,
+          search({ top: true }),
           javascript(),
           EditorView.lineWrapping,
           theme,
@@ -72,7 +90,9 @@ export function CodeEditor({ value, onChange, onSave, ariaLabel }: Props) {
       }),
     });
     view.current = v;
-    v.focus();
+    onReady?.({ openSearch: (text?: string) => view.current && openSearch(view.current, text) });
+    if (initialSearch) openSearch(v, initialSearch);
+    else v.focus();
     return () => {
       v.destroy();
       view.current = null;
@@ -93,7 +113,8 @@ export function CodeEditor({ value, onChange, onSave, ariaLabel }: Props) {
   useEffect(() => {
     const un = listen<string>("menu", (e) => {
       const v = view.current;
-      if (e.payload === "find" && v?.hasFocus) openSearchPanel(v);
+      // While the editor is on screen, ⌘F searches the document being edited.
+      if (e.payload === "find" && v && host.current?.offsetParent) openSearch(v);
     });
     return () => {
       un.then((f) => f());
@@ -103,7 +124,7 @@ export function CodeEditor({ value, onChange, onSave, ariaLabel }: Props) {
   return <div ref={host} className="code-editor" />;
 }
 
-/** True when keyboard focus is inside a CodeMirror editor (so ⌘F belongs to it). */
-export function editorHasFocus(): boolean {
-  return !!document.activeElement?.closest(".cm-editor");
+/** True when a visible document editor is open (⌘F then belongs to it). */
+export function editorIsOpen(): boolean {
+  return Array.from(document.querySelectorAll<HTMLElement>(".code-editor")).some((el) => el.offsetParent !== null);
 }
