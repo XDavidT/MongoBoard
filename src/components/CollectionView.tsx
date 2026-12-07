@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, errorText, FindResult, ProfileView, TreeNode } from "../api";
 import { TreeView, type FieldInfo, type TreeHit } from "./TreeView";
 import { ContextMenu, copyText, type MenuItem } from "./ContextMenu";
+import { editorHasFocus } from "./CodeEditor";
 import { Highlight, countMatches } from "./Highlight";
 import { DocPanel, PanelMode } from "./DocPanel";
 import { Close, Plus, Search } from "./Icons";
@@ -211,9 +212,12 @@ export function CollectionView({ profile, db, collection, active }: Props) {
       if (e.payload === "refresh") h.runQuery(h.skip, true);
       if (e.payload === "add-document") h.startAdd();
       if (e.payload === "edit-document") h.startEdit();
-      if (e.payload === "find") h.openFind();
-      if (e.payload === "find-next") h.step(1);
-      if (e.payload === "find-prev") h.step(-1);
+      // While the document editor has focus, ⌘F/⌘G belong to its own search.
+      if (!editorHasFocus()) {
+        if (e.payload === "find") h.openFind();
+        if (e.payload === "find-next") h.step(1);
+        if (e.payload === "find-prev") h.step(-1);
+      }
     });
     return () => {
       un.then((f) => f());

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, errorText } from "../api";
 import { Close } from "./Icons";
+import { CodeEditor } from "./CodeEditor";
 
 export type PanelMode =
   | { kind: "add"; text: string }
@@ -59,6 +60,9 @@ export function DocPanel({ mode, confirmWrites, namespace, onClose, onSubmit }: 
     }
   }
 
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+
   const actionLabel =
     mode.kind === "delete" ? "Delete document" : mode.kind === "edit" ? "Save" : "Insert";
 
@@ -96,22 +100,14 @@ export function DocPanel({ mode, confirmWrites, namespace, onClose, onSubmit }: 
             <span className="spacer" />
             <button className="btn" style={{ height: 24 }} onClick={format}>Format</button>
           </div>
-          <textarea
-            className="textarea"
-            aria-label="Document (shell JSON)"
-            spellCheck={false}
+          <CodeEditor
+            ariaLabel="Document (shell JSON)"
             value={text}
-            onChange={(e) => {
-              setText(e.target.value);
+            onChange={(v) => {
+              setText(v);
               setArmed(false);
             }}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "s") {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            style={{ flex: 1, minHeight: 240 }}
+            onSave={() => submitRef.current()}
           />
           <span className="muted" style={{ fontSize: 11 }}>
             Shell syntax works: ObjectId("…"), ISODate("…"), NumberLong(…), unquoted keys.

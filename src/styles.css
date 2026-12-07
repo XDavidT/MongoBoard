@@ -230,3 +230,7 @@ mark.find-hit.current { background: var(--t-bool); color: var(--bg); box-shadow:
 .context-menu button.danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
 .context-menu button:disabled { opacity: 0.4; }
 .context-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+
+/* Document editor (CodeMirror) */
+.code-editor { flex: 1; min-height: 240px; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; display: flex; }
+.code-editor .cm-editor { flex: 1; min-width: 0; }

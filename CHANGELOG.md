@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.8] - 2026-12-07
+
+### Fixed
+- ✏️ The document editor could go blank or freeze on large documents. It's now a real code editor (CodeMirror) that stays fast with thousands of lines, and adds line numbers, syntax colours, bracket matching, code folding and its own search (`⌘F` while editing).
+
 ## [0.1.7] - 2026-12-06
 
 ### Fixed
@@ -55,6 +60,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - 🌗 Light and dark mode following macOS
 - 📦 Universal macOS build (Apple Silicon + Intel) published on GitHub Releases
 
+[0.1.8]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.8
 [0.1.7]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.7
 [0.1.6]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.6
 [0.1.5]: https://github.com/XDavidT/MongoBoard/releases/tag/v0.1.5

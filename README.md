@@ -74,6 +74,7 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 
 ### ✏️ Edit safely
 - ➕ **Add**, ✏️ **Edit**, 📑 **Duplicate** and 🗑️ **Delete**, one selected document at a time
+- 🧑‍💻 **Code editor** for documents: line numbers, syntax colours, folding, search, fast even on huge documents
 - 🧬 **Type-preserving editor**: `Int32`, `Int64`, `Double`, `Date`, `ObjectId`, `Decimal128`, `UUID`… round-trip exactly
 - 🛡️ **Read-only connections** block every write in the backend, not just the UI
 - 🚨 **Production guard**: writes to a Production-tagged connection need a second, explicit confirmation

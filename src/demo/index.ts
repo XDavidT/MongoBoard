@@ -43,7 +43,7 @@ const handlers: Record<string, (args: any) => unknown> = {
     db === "deliveries"
       ? ["drivers", "events", "orders", "routes", "tenants", "zip_timezones"].map((name) => ({ name, kind: "collection" })).concat([{ name: "late_orders", kind: "view" }])
       : [{ name: "items", kind: "collection" }],
-  find: () => ({ docs, elapsedMs: 18, skip: 0, hasMore: true }),
+  find: () => ({ docs: import.meta.env.VITE_DEMO_BIG ? [bigDoc(), ...docs] : docs, elapsedMs: 18, skip: 0, hasMore: true }),
   count_documents: () => 1284,
   format_document: ({ text }) => text,
 };
@@ -52,4 +52,23 @@ export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> =
   await new Promise((r) => setTimeout(r, 60));
   const h = handlers[cmd];
   return (h ? h(args) : undefined) as T;
+}
+
+/** A very large config-style document (stress test for the editor). */
+function bigDoc() {
+  const lines: string[] = ['{', '  _id: ObjectId("6a38c9827895a6b13fe20174"),'];
+  const children = [];
+  for (let i = 0; i < 400; i++) {
+    const blob = Array.from({ length: 12 }, (_, k) => ((i * 7919 + k * 104729) % 1e9).toString(36)).join("").repeat(20);
+    lines.push(`  service_${i}: {`, `    apiKey: "${blob.slice(0, 64)}",`, `    certificate: "${blob}",`, `    url: "https://svc${i}.example.com/hook",`, `    enabled: true`, `  },`);
+    children.push({ key: `service_${i}`, typeName: "Object", value: "{ 4 fields }" });
+  }
+  lines.push('  last: 1', "}");
+  const shell = lines.join("\n");
+  return {
+    id: 'ObjectId("6a38c9827895a6b13fe20174")',
+    shell,
+    shellWithoutId: shell.replace('  _id: ObjectId("6a38c9827895a6b13fe20174"),\n', ""),
+    tree: { key: "(0) { _id: 6a38c9827895a6b13fe20174 }", typeName: "Document", value: "{ 402 fields }", children },
+  };
 }
