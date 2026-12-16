@@ -234,3 +234,52 @@ mark.find-hit.current { background: var(--t-bool); color: var(--bg); box-shadow:
 /* Document editor (CodeMirror) */
 .code-editor { flex: 1; min-height: 240px; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; display: flex; }
 .code-editor .cm-editor { flex: 1; min-width: 0; }
+
+/* Background exports and imports, under the main toolbar */
+.jobs-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); font-size: 12px; }
+.job { padding: 2px 0; }
+.job.failed .job-text { color: var(--danger-text); }
+.job.cancelled .job-text { color: var(--muted); }
+.job-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.job.done .job-text, .job.failed .job-text, .job.cancelled .job-text { white-space: normal; }
+.job-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 9px; flex: none; }
+.job-icon.ok { background: var(--accent-soft); color: var(--accent-strong); }
+.job-warnings { margin-top: 4px; color: var(--warn-text); }
+.job-warnings summary { cursor: default; }
+.job-warnings ul { margin: 4px 0 0; padding-left: 18px; }
+.progress { position: relative; flex: 1; min-width: 120px; height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.progress > div { height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.2s ease-out; }
+.progress.indeterminate > div { width: 30%; animation: progress-slide 1.2s ease-in-out infinite; }
+@keyframes progress-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+/* Export / import wizard window */
+.wizard { height: 100%; }
+.wizard-body { flex: 1; min-height: 0; display: flex; }
+.wizard-steps { width: 190px; flex: none; padding: 22px 14px; border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; gap: 4px; }
+.wizard-steps h1 { font-size: 15px; margin: 0 6px 6px; }
+.wizard-steps .sub { margin: 0 6px 14px; font-size: 11.5px; color: var(--muted); line-height: 1.4; word-break: break-word; }
+.wizard-step { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
+.wizard-step .num { width: 20px; height: 20px; border-radius: 10px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; background: var(--hover); color: var(--text-2); }
+.wizard-step.on { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+.wizard-step.on .num { background: var(--accent); color: var(--accent-text); }
+.wizard-step.done { color: var(--text-2); }
+.wizard-step.done .num { background: var(--accent-soft); color: var(--accent-strong); }
+.wizard-page { flex: 1; min-width: 0; overflow: auto; padding: 22px 26px; display: flex; flex-direction: column; gap: 16px; }
+.wizard-page .select { width: 100%; min-width: 0; }
+.wizard-page h2 { margin: 0; font-size: 17px; }
+.wizard-page p { margin: 0; line-height: 1.5; color: var(--text-2); }
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); font-size: 13px; }
+.choice input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.choice .col { gap: 3px; }
+.choice small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.pick-list { border: 1px solid var(--border); border-radius: 10px; overflow: auto; max-height: 300px; background: var(--bg); }
+.pick-row { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 10px; font-size: 13px; border-bottom: 1px solid var(--border-soft); }
+.pick-row:last-child { border-bottom: 0; }
+.pick-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); flex: none; }
+.pick-row .input { height: 26px; font-size: 12px; }
+.chev-btn { border: 0; background: transparent; color: var(--muted); width: 18px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.review { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; font-size: 13px; padding: 14px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); }
+.review dt { color: var(--muted); }
+.review dd { margin: 0; word-break: break-word; }
+.banner.warn { background: var(--warn-soft); color: var(--warn-text); }

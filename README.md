@@ -35,7 +35,7 @@ Browse collections in a Studio 3T–style tree, edit documents safely, and conne
 
 ## 🔄 Looking for a Studio 3T, Robo 3T or NoSQLBooster alternative?
 
-MongoBoard covers the everyday work those GUIs are used for: saved connections, a tree view of documents, filtering, and safe single-document edits. It's free, open source (MIT), and built for macOS.
+MongoBoard covers the everyday work those GUIs are used for: saved connections, a tree view of documents, filtering, safe single-document edits, and backups you can export and import. It's free, open source (MIT), and built for macOS.
 
 | | MongoBoard |
 |---|---|
@@ -45,7 +45,8 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 | 🔑 Passwords in the macOS Keychain | ✅ |
 | 🛡️ Read-only connections + Production write guard | ✅ |
 | 🍎 Native macOS app, Apple Silicon + Intel, light/dark | ✅ |
-| 🧱 Aggregation builder, indexes, import/export | 🚧 [On the roadmap](#%EF%B8%8F-roadmap) |
+| 📦 Export / import a cluster, database or collection (BSON dump or JSON, gzip) | ✅ |
+| 🧱 Aggregation builder, index management | 🚧 [On the roadmap](#%EF%B8%8F-roadmap) |
 
 ## ✨ Features
 
@@ -81,6 +82,16 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 - 🙅 `_id` can't be changed by accident (use Duplicate instead)
 - 🗑️ **Drop database** with type-the-name confirmation; system databases (`admin`, `local`, `config`) are protected
 
+### 📦 Export & import (backup and restore)
+- 🖱️ **Right-click** a connection, database or collection in the sidebar and choose **Export…** or **Import…**
+- 🧙 A step-by-step wizard asks what to include, which format, whether to compress, and where to save
+- 💾 **BSON dump**: the same folder layout as `mongodump` (`<db>/<collection>.bson` + `.metadata.json`), keeping every type, index and collection option. Restore it with MongoBoard or `mongorestore`
+- 📝 **JSON (Extended JSON)**: one document per line like `mongoexport`, or a JSON array; relaxed or canonical types. A single collection can go to one file, optionally with a filter
+- 🗜️ **gzip** compression for either format
+- 📥 Import a MongoBoard or `mongodump` folder, or a `.json` / `.bson` / `.gz` file. Rename the target database or collection, then choose to **skip**, **replace** or **drop and replace** existing data. Indexes and views are rebuilt
+- ⏳ Runs in the background with a **progress bar** at the top of the main window, so you can keep working. Cancel any time; a cancelled export leaves no half-written files
+- 🛡️ Import is blocked on read-only connections, asks before replacing data, and asks again on Production
+
 ### 🍎 Feels like a Mac app
 - 🌗 **Light & dark mode** follow your macOS appearance automatically
 - ⌨️ Menu bar and shortcuts: `⌘N` new connection, `⌘⇧C` Connection Manager, `⌘↵` run query, `⌘F` find, `⌘E` edit, `⌘S` save
@@ -100,6 +111,12 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 **Editing a document**, with shell syntax and types preserved:
 
 <img src="docs/screenshots/edit-document-light.png" alt="Edit document panel" width="100%">
+
+**Export & import**: right-click anything in the sidebar, then follow the steps. The export keeps running in the bar at the top while you work:
+
+| Right-click menu and progress bar | Export steps |
+|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/export-menu-dark.png"><img src="docs/screenshots/export-menu-light.png" alt="Export menu and progress bar"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/export-wizard-dark.png"><img src="docs/screenshots/export-wizard-light.png" alt="Export wizard, format step"></picture> |
 
 <sub>Screenshots use sample data. They follow your GitHub theme (light/dark), just like the app follows macOS.</sub>
 
@@ -145,7 +162,8 @@ If you use SSO, run `aws sso login --profile <name>` first.
 - [ ] 🧱 Aggregation pipeline builder (stage-by-stage preview, copy as code)
 - [ ] 📇 Indexes, collection stats and visual `explain()`
 - [ ] 📋 Table view with dynamic columns
-- [ ] 📦 Import / export (JSON, CSV)
+- [x] 📦 Export / import (BSON dump, JSON, gzip)
+- [ ] 📊 CSV export / import
 - [ ] 🧾 Field-by-field document editor
 - [ ] 🚇 SSH tunnel and X.509 certificates
 - [x] 🔄 Automatic, signed updates

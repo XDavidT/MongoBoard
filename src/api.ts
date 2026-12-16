@@ -5,7 +5,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 const invoke: typeof tauriInvoke =
   import.meta.env.VITE_DEMO === "1"
     ? (cmd, args) =>
-        cmd.startsWith("open_connection_") || cmd === "parse_connection_string" || cmd === "to_extended_json"
+        cmd.startsWith("open_connection_") || cmd === "open_transfer_wizard" || cmd === "parse_connection_string" || cmd === "to_extended_json"
           ? tauriInvoke(cmd, args) // window management and pure parsing stay real in demo mode
           : import("./demo").then((m) => m.demoInvoke(cmd, args as Record<string, unknown>))
     : tauriInvoke;
@@ -100,6 +100,93 @@ export interface FindRequest {
   limit: number;
 }
 
+export type TransferFormat = "bson" | "json";
+export type JobKind = "export" | "import";
+export type JobState = "running" | "done" | "failed" | "cancelled";
+export type ImportMode = "insert" | "upsert" | "drop";
+
+export interface ExportSelection {
+  db: string;
+  /** All collections when omitted. */
+  collections?: string[] | null;
+}
+
+export interface ExportOptions {
+  items: ExportSelection[];
+  format: TransferFormat;
+  gzip: boolean;
+  jsonMode: "canonical" | "relaxed";
+  jsonArray: boolean;
+  includeIndexes: boolean;
+  filter: string;
+  singleFile: boolean;
+  dest: string;
+}
+
+export interface JobInfo {
+  id: string;
+  kind: JobKind;
+  connId: string;
+  title: string;
+  state: JobState;
+  doneDocs: number;
+  totalDocs: number;
+  doneBytes: number;
+  totalBytes: number;
+  current: string;
+  message?: string | null;
+  path?: string | null;
+  warnings: string[];
+  startedAt: number;
+  finishedAt?: number | null;
+}
+
+export interface FoundItem {
+  dataFile?: string | null;
+  metadataFile?: string | null;
+  format: TransferFormat;
+  gzip: boolean;
+  db?: string | null;
+  collection: string;
+  bytes: number;
+  kind: string;
+}
+
+export interface ScanResult {
+  path: string;
+  isDir: boolean;
+  items: FoundItem[];
+  notes: string[];
+}
+
+export interface ImportItem {
+  dataFile?: string | null;
+  metadataFile?: string | null;
+  format: TransferFormat;
+  db: string;
+  collection: string;
+}
+
+export interface ImportOptions {
+  items: ImportItem[];
+  mode: ImportMode;
+  restoreIndexes: boolean;
+}
+
+export interface TargetState {
+  db: string;
+  collection: string;
+  exists: boolean;
+  documents: number;
+}
+
+export interface PathStatus {
+  exists: boolean;
+  isDir: boolean;
+  emptyDir: boolean;
+  parentExists: boolean;
+}
+
 /** Errors from Rust arrive as plain strings. */
 export function errorText(e: unknown): string {
   if (typeof e === "string") return e;
@@ -139,7 +226,35 @@ export const api = {
   dropDatabase: (id: string, db: string) => invoke<void>("drop_database", { id, db }),
   deleteDocument: (id: string, db: string, collection: string, docId: string) =>
     invoke<number>("delete_document", { id, db, collection, docId }),
+
+  openTransferWizard: (mode: JobKind, id: string, db?: string | null, collection?: string | null) =>
+    invoke<void>("open_transfer_wizard", { mode, id, db: db ?? null, collection: collection ?? null }),
+  startExport: (id: string, title: string, options: ExportOptions) =>
+    invoke<JobInfo>("start_export", { id, title, options }),
+  startImport: (id: string, title: string, options: ImportOptions) =>
+    invoke<JobInfo>("start_import", { id, title, options }),
+  listJobs: () => invoke<JobInfo[]>("list_jobs"),
+  cancelJob: (jobId: string) => invoke<void>("cancel_job", { jobId }),
+  dismissJob: (jobId: string) => invoke<void>("dismiss_job", { jobId }),
+  scanImportSource: (path: string) => invoke<ScanResult>("scan_import_source", { path }),
+  importPreview: (id: string, targets: { db: string; collection: string }[]) =>
+    invoke<TargetState[]>("import_preview", { id, targets }),
+  pathStatus: (path: string) => invoke<PathStatus>("path_status", { path }),
+  defaultExportFolder: () => invoke<string>("default_export_folder"),
+  revealPath: (path: string) => invoke<void>("reveal_path", { path }),
 };
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+}
 
 /** System databases the backend refuses to drop. */
 export const PROTECTED_DATABASES = ["admin", "local", "config"];

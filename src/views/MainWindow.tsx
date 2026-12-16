@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, PROTECTED_DATABASES, CollectionInfo, DatabaseInfo, errorText, OpenConnection, ProfileView, relativeTime, TAG_LABEL } from "../api";
 import { CollectionView } from "../components/CollectionView";
 import { Updater } from "../components/Updater";
+import { ContextMenu, MenuItem } from "../components/ContextMenu";
+import { JobsBar } from "../components/JobsBar";
 import { Chevron, Close, Collection, Database, Link, Plus, Refresh, Search, Server, Trash } from "../components/Icons";
 
 interface Tab {
@@ -43,6 +45,9 @@ export function MainWindow() {
   const [activeTab, setActiveTab] = useState<string>("quickstart");
   const [error, setError] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ conn: OpenConnection; db: string } | null>(null);
+  const colsRef = useRef(cols);
+  colsRef.current = cols;
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const run = (p: Promise<unknown>) => p.catch((e) => setError(errorText(e)));
 
   // ---------------------------------------------------------------- loading
@@ -138,6 +143,36 @@ export function MainWindow() {
     setTabs((t) => t.filter((x) => x.connId !== connId));
   }
 
+  /** Right-click menu for a connection, database or collection row. */
+  function transferMenu(e: MouseEvent, p: ProfileView, db?: string, collection?: string) {
+    e.preventDefault();
+    const what = collection ? "collection" : db ? "database" : "connection";
+    const blocked = db === "local" || db === "config";
+    const items: MenuItem[] = [
+      { label: `Export ${what}…`, onSelect: () => run(api.openTransferWizard("export", p.id, db, collection)), disabled: blocked },
+      {
+        label: p.readOnly ? "Import… (read-only connection)" : collection ? "Import into this collection…" : db ? "Import into this database…" : "Import…",
+        onSelect: () => run(api.openTransferWizard("import", p.id, db, collection)),
+        disabled: p.readOnly || blocked,
+      },
+    ];
+    if (!collection) {
+      items.push("separator", { label: "Refresh", onSelect: () => (db ? loadCols(p.id, db) : loadDbs(p.id)) });
+    }
+    setMenu({ x: e.clientX, y: e.clientY, items });
+  }
+
+  /** After an import finishes, show new databases and collections. */
+  const onImportFinished = useCallback(
+    (connId: string) => {
+      loadDbs(connId);
+      for (const key of Object.keys(colsRef.current)) {
+        if (key.startsWith(`${connId}/`)) loadCols(connId, key.slice(connId.length + 1));
+      }
+    },
+    [loadDbs, loadCols],
+  );
+
   // ---------------------------------------------------------------- render
 
   const q = search.trim().toLowerCase();
@@ -163,6 +198,7 @@ export function MainWindow() {
           </span>
         )}
       </div>
+      <JobsBar onImportFinished={onImportFinished} />
 
       <div className="row" style={{ flex: 1, minHeight: 0, alignItems: "stretch", gap: 0 }}>
         {/* Sidebar: open connections */}
@@ -194,7 +230,7 @@ export function MainWindow() {
               const dbList = dbs[p.id];
               return (
                 <div key={p.id} role="treeitem" aria-expanded={cOpen}>
-                  <div className="row tree-item conn" style={{ paddingLeft: 4 }}>
+                  <div className="row tree-item conn" style={{ paddingLeft: 4 }} onContextMenu={(e) => transferMenu(e, p)}>
                     <button className="row tree-btn" onClick={() => toggle(cKey)} title={`${p.name} · ${server.topology} · MongoDB ${server.version}`}>
                       <span className={`chev ${cOpen ? "open" : ""}`} aria-hidden="true"><Chevron /></span>
                       <Server />
@@ -230,7 +266,7 @@ export function MainWindow() {
                       const showOpen = dOpen || (!!q && matchingCols.length > 0);
                       return (
                         <div key={d.name} role="treeitem" aria-expanded={showOpen}>
-                          <div className="row tree-item has-actions">
+                          <div className="row tree-item has-actions" onContextMenu={(e) => transferMenu(e, p, d.name)}>
                             <button
                               className="row tree-btn"
                               style={{ paddingLeft: 22 }}
@@ -268,6 +304,7 @@ export function MainWindow() {
                                   className={`row tree-btn tree-item ${activeTab === key ? "active" : ""}`}
                                   style={{ paddingLeft: 60 }}
                                   onClick={() => openTab(p.id, d.name, c.name)}
+                                  onContextMenu={(e) => transferMenu(e, p, d.name, c.name)}
                                 >
                                   <Collection size={13} />
                                   <span className="ellipsis" style={{ flex: 1 }}>{c.name}</span>
@@ -334,6 +371,7 @@ export function MainWindow() {
           })}
         </main>
       </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       {dropTarget && (
         <DropDatabaseDialog
           conn={dropTarget.conn}

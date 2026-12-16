@@ -472,3 +472,204 @@ mod tests {
         assert_eq!(v["tags"][0], "a");
     }
 }
+
+// ---------------------------------------------------------------- export / import
+
+pub const JOB_PROGRESS: &str = "job-progress";
+
+fn url_component(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// Open the export or import wizard for a connection, database or collection.
+#[tauri::command]
+pub async fn open_transfer_wizard(
+    app: AppHandle,
+    store: State<'_, ProfileStore>,
+    mode: String,
+    id: Uuid,
+    db: Option<String>,
+    collection: Option<String>,
+) -> AppResult<()> {
+    let profile = store.get(id).ok_or(AppError::UnknownProfile)?;
+    let (title, mode) = match mode.as_str() {
+        "export" => ("Export", "export"),
+        "import" => {
+            writable(&store, id)?;
+            ("Import", "import")
+        }
+        _ => return Err(AppError::msg("Unknown wizard")),
+    };
+    let mut url = format!("index.html?view=transfer&mode={mode}&id={id}");
+    let mut place = profile.name.clone();
+    if let Some(db) = &db {
+        url.push_str(&format!("&db={}", url_component(db)));
+        place = db.clone();
+    }
+    if let Some(c) = &collection {
+        url.push_str(&format!("&collection={}", url_component(c)));
+        place = format!("{}.{c}", db.as_deref().unwrap_or(""));
+    }
+    let label = format!("transfer-{}", Uuid::new_v4().simple());
+    focus_or_build(
+        &app,
+        &label,
+        url,
+        &format!("{title} {place}"),
+        (760.0, 600.0),
+        (640.0, 500.0),
+    )
+}
+
+fn new_job(
+    app: &AppHandle,
+    kind: crate::transfer::JobKind,
+    id: Uuid,
+    title: String,
+) -> std::sync::Arc<crate::transfer::Job> {
+    let handle = app.clone();
+    let job = crate::transfer::Job::new(
+        kind,
+        id,
+        title,
+        Box::new(move |info| {
+            let _ = handle.emit(JOB_PROGRESS, info);
+        }),
+    );
+    app.state::<crate::transfer::Jobs>().add(job.clone());
+    let _ = app.emit(JOB_PROGRESS, job.snapshot());
+    job
+}
+
+/// Start an export in the background; returns at once with the job.
+#[tauri::command]
+pub async fn start_export(
+    app: AppHandle,
+    store: State<'_, ProfileStore>,
+    sessions: State<'_, Sessions>,
+    id: Uuid,
+    title: String,
+    options: crate::transfer::ExportOptions,
+) -> AppResult<crate::transfer::JobInfo> {
+    store.get(id).ok_or(AppError::UnknownProfile)?;
+    crate::transfer::check_destination(&options)?;
+    let client = sessions.get(id).await?;
+    let job = new_job(&app, crate::transfer::JobKind::Export, id, title);
+    let info = job.snapshot();
+    tauri::async_runtime::spawn(crate::transfer::run_export(client, options, job));
+    focus_main(&app);
+    Ok(info)
+}
+
+/// Start an import in the background. Refused on read-only connections.
+#[tauri::command]
+pub async fn start_import(
+    app: AppHandle,
+    store: State<'_, ProfileStore>,
+    sessions: State<'_, Sessions>,
+    id: Uuid,
+    title: String,
+    options: crate::transfer::ImportOptions,
+) -> AppResult<crate::transfer::JobInfo> {
+    writable(&store, id)?;
+    crate::transfer::check_import(&options)?;
+    let client = sessions.get(id).await?;
+    let job = new_job(&app, crate::transfer::JobKind::Import, id, title);
+    let info = job.snapshot();
+    tauri::async_runtime::spawn(crate::transfer::run_import(client, options, job));
+    focus_main(&app);
+    Ok(info)
+}
+
+#[tauri::command]
+pub fn list_jobs(jobs: State<'_, crate::transfer::Jobs>) -> Vec<crate::transfer::JobInfo> {
+    jobs.list()
+}
+
+#[tauri::command]
+pub fn cancel_job(jobs: State<'_, crate::transfer::Jobs>, job_id: Uuid) {
+    if let Some(job) = jobs.get(job_id) {
+        job.cancel();
+    }
+}
+
+#[tauri::command]
+pub fn dismiss_job(jobs: State<'_, crate::transfer::Jobs>, job_id: Uuid) {
+    jobs.remove_finished(job_id);
+}
+
+/// List the collections in a backup file or folder chosen for import.
+#[tauri::command]
+pub async fn scan_import_source(path: String) -> AppResult<crate::transfer::ScanResult> {
+    tauri::async_runtime::spawn_blocking(move || crate::transfer::scan(&path))
+        .await
+        .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+/// Which import targets already exist, and how many documents they hold.
+#[tauri::command]
+pub async fn import_preview(
+    sessions: State<'_, Sessions>,
+    id: Uuid,
+    targets: Vec<crate::transfer::TargetRef>,
+) -> AppResult<Vec<crate::transfer::TargetState>> {
+    crate::transfer::preview_targets(&sessions.get(id).await?, targets).await
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PathStatus {
+    pub exists: bool,
+    pub is_dir: bool,
+    pub empty_dir: bool,
+    pub parent_exists: bool,
+}
+
+/// For the export destination step: warn before anything would be overwritten.
+#[tauri::command]
+pub fn path_status(path: String) -> PathStatus {
+    let p = std::path::Path::new(&path);
+    let empty_dir = p.is_dir()
+        && std::fs::read_dir(p)
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(false);
+    PathStatus {
+        exists: p.exists(),
+        is_dir: p.is_dir(),
+        empty_dir,
+        parent_exists: p.parent().map(|d| d.is_dir()).unwrap_or(false),
+    }
+}
+
+/// The user's Downloads folder, the default place for exports.
+#[tauri::command]
+pub fn default_export_folder(app: AppHandle) -> String {
+    app.path()
+        .download_dir()
+        .or_else(|_| app.path().home_dir())
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_default()
+}
+
+/// Show a finished export in Finder.
+#[tauri::command]
+pub fn reveal_path(path: String) -> AppResult<()> {
+    let p = std::path::Path::new(&path);
+    if !p.exists() {
+        return Err(AppError::msg(format!("{path} no longer exists")));
+    }
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg("-R").arg(p).spawn();
+    #[cfg(not(target_os = "macos"))]
+    let result = std::process::Command::new("xdg-open")
+        .arg(p.parent().unwrap_or(p))
+        .spawn();
+    result.map(|_| ()).map_err(|e| AppError::msg(e.to_string()))
+}

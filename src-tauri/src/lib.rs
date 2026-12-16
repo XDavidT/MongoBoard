@@ -4,6 +4,7 @@ mod mongo;
 mod profiles;
 mod secrets;
 mod shell_json;
+mod transfer;
 mod tree;
 
 use tauri::menu::{Menu, MenuItemBuilder, PredefinedMenuItem, Submenu};
@@ -14,12 +15,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let path = dir.join("connections.json");
             profiles::migrate_legacy_file(&path);
             app.manage(profiles::ProfileStore::load(path));
             app.manage(mongo::Sessions::default());
+            app.manage(transfer::Jobs::default());
             app.set_menu(build_menu(app.handle())?)?;
             Ok(())
         })
@@ -79,6 +82,17 @@ pub fn run() {
             commands::replace_document,
             commands::delete_document,
             commands::drop_database,
+            commands::open_transfer_wizard,
+            commands::start_export,
+            commands::start_import,
+            commands::list_jobs,
+            commands::cancel_job,
+            commands::dismiss_job,
+            commands::scan_import_source,
+            commands::import_preview,
+            commands::path_status,
+            commands::default_export_folder,
+            commands::reveal_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MongoBoard");

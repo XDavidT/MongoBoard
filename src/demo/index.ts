@@ -46,7 +46,42 @@ const handlers: Record<string, (args: any) => unknown> = {
   find: () => ({ docs: import.meta.env.VITE_DEMO_BIG ? [bigDoc(), ...docs] : docs, elapsedMs: 18, skip: 0, hasMore: true }),
   count_documents: () => 1284,
   format_document: ({ text }) => text,
+
+  // Export / import (VITE_DEMO_JOBS=1 shows a running export in the main window).
+  list_jobs: () => (import.meta.env.VITE_DEMO_JOBS ? demoJobs : []),
+  default_export_folder: () => "/Users/david/Downloads",
+  path_status: () => ({ exists: false, isDir: false, emptyDir: false, parentExists: true }),
+  scan_import_source: ({ path }) => ({
+    path,
+    isDir: true,
+    notes: [],
+    items: ["drivers", "events", "orders", "routes", "tenants", "zip_timezones"].map((collection, i) => ({
+      dataFile: `${path}/deliveries/${collection}.bson.gz`,
+      metadataFile: `${path}/deliveries/${collection}.metadata.json.gz`,
+      format: "bson",
+      gzip: true,
+      db: "deliveries",
+      collection,
+      bytes: [182_000, 96_400_000, 412_000_000, 8_300_000, 21_000, 1_900_000][i],
+      kind: "collection",
+    })),
+  }),
+  import_preview: ({ targets }) =>
+    targets.map((t: { db: string; collection: string }, i: number) => ({ ...t, exists: i % 3 === 1, documents: i % 3 === 1 ? 48_210 : 0 })),
 };
+
+const demoJobs = [
+  {
+    id: "j1", kind: "export", connId: "p3", title: "Export deliveries", state: "running",
+    doneDocs: 1_284_550, totalDocs: 2_310_400, doneBytes: 0, totalBytes: 0, current: "deliveries.orders",
+    warnings: [], startedAt: now - 42_000,
+  },
+  {
+    id: "j2", kind: "import", connId: "p5", title: "Import into billing.invoices", state: "done",
+    doneDocs: 48_210, totalDocs: 0, doneBytes: 9_100_000, totalBytes: 9_100_000, current: "",
+    message: "Imported 48,210 documents into 1 collection (3 indexes rebuilt).", warnings: [], startedAt: now - 300_000, finishedAt: now - 240_000,
+  },
+];
 
 export async function demoInvoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   await new Promise((r) => setTimeout(r, 60));

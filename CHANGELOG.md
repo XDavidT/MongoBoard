@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.10] - 2026-12-16
+
+### Added
+- 📦 **Export and import**: right-click a connection, database or collection in the sidebar and choose Export… or Import…. A step-by-step wizard asks what to include, the format, whether to compress, and where to save.
+- 💾 **BSON dump** in the same layout as `mongodump`, with indexes and collection options, so `mongorestore` can read it too. Or **JSON** (Extended JSON, one document per line like `mongoexport`, or an array). Both can be gzip-compressed. A single collection can be exported to one file, with an optional filter.
+- 📥 **Import** MongoBoard or `mongodump` folders and `.json` / `.bson` / `.gz` files. Pick the target database and collection, then skip, replace or drop-and-replace existing data. Indexes and views are rebuilt.
+- ⏳ Exports and imports run in the background with a **progress bar** under the toolbar, so you can keep working. Cancel at any time; a cancelled export leaves no partial files.
+- 🛡️ Import is blocked on read-only connections, asks before replacing data, and asks again on Production.
+
 ## [0.1.9] - 2026-12-07
 
 ### Added
