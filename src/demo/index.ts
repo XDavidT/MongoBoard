@@ -28,6 +28,7 @@ const handlers: Record<string, (args: any) => unknown> = {
     if (!openIds.includes(id)) openIds.push(id);
     return server;
   },
+  cancel_connect: () => null,
   close_connection: ({ id }) => {
     openIds = openIds.filter((i) => i !== id);
   },

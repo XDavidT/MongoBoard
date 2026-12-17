@@ -18,6 +18,8 @@ pub enum AppError {
     NotConnected,
     #[error("Unknown connection")]
     UnknownProfile,
+    #[error("Connection cancelled")]
+    Cancelled,
 }
 
 impl AppError {
