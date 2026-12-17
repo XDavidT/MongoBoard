@@ -170,7 +170,8 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 3);
         let attempts: Vec<u32> = seen.iter().filter(|p| !p.done).map(|p| p.attempt).collect();
         assert_eq!(attempts, vec![1, 2, 3]);
-        assert!(seen[1].last_error.as_deref().unwrap().contains("network down"));
+        let first_error = seen[1].last_error.as_deref().unwrap();
+        assert!(first_error.contains("network down"));
         assert!(seen.last().unwrap().done);
     }
 
