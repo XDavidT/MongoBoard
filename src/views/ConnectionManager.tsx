@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, errorText, ProfileView, relativeTime, TAG_LABEL, EnvTag } from "../api";
 import { Plus, Search } from "../components/Icons";
+import { ConnectingBanner, useConnect } from "../components/Connecting";
 
 const GROUPS: { label: string; tags: EnvTag[] }[] = [
   { label: "Production", tags: ["production"] },
@@ -22,8 +23,9 @@ export function ConnectionManager() {
   const [profiles, setProfiles] = useState<ProfileView[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { connecting, error: connectError, connect: openWithRetry, cancel } = useConnect();
+  const busy = connecting !== null;
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const reload = useCallback(async () => {
@@ -50,17 +52,10 @@ export function ConnectionManager() {
   const current = profiles.find((p) => p.id === selected) ?? null;
 
   async function connect(id = selected) {
-    if (!id) return;
-    setBusy(true);
+    const p = profiles.find((x) => x.id === id);
+    if (!p) return;
     setError(null);
-    try {
-      await api.openConnection(id);
-      await getCurrentWindow().close();
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
+    if (await openWithRetry(p.id, p.name, () => api.openConnection(p.id))) await getCurrentWindow().close();
   }
 
   async function run(action: () => Promise<unknown>) {
@@ -122,7 +117,8 @@ export function ConnectionManager() {
           </button>
         </div>
       )}
-      {error && <div className="banner error" style={{ margin: "10px 14px 0" }}>{error}</div>}
+      {connecting && <ConnectingBanner state={connecting} onCancel={cancel} style={{ margin: "10px 14px 0" }} />}
+      {(error ?? connectError) && <div className="banner error selectable" style={{ margin: "10px 14px 0" }}>{error ?? connectError}</div>}
 
       <div role="grid" aria-label="Saved connections" style={{ flex: 1, overflow: "auto" }}>
         <div className="grid-head" role="row" style={{ gridTemplateColumns: COLS }}>

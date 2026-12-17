@@ -5,6 +5,7 @@ import { CollectionView } from "../components/CollectionView";
 import { Updater } from "../components/Updater";
 import { ContextMenu, MenuItem } from "../components/ContextMenu";
 import { JobsBar } from "../components/JobsBar";
+import { ConnectingBanner, useConnect } from "../components/Connecting";
 import { Chevron, Close, Collection, Database, Link, Plus, Refresh, Search, Server, Trash } from "../components/Icons";
 
 interface Tab {
@@ -45,6 +46,7 @@ export function MainWindow() {
   const [activeTab, setActiveTab] = useState<string>("quickstart");
   const [error, setError] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ conn: OpenConnection; db: string } | null>(null);
+  const { connecting: reconnecting, connect: reconnect, cancel: cancelReconnect } = useConnect();
   const colsRef = useRef(cols);
   colsRef.current = cols;
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
@@ -248,11 +250,14 @@ export function MainWindow() {
                     </span>
                   </div>
                   {cOpen && dbList === "loading" && <div className="tree-note" style={{ paddingLeft: 48 }}>Loading…</div>}
-                  {cOpen && isError(dbList) && (
+                  {cOpen && reconnecting?.id === p.id && (
+                    <ConnectingBanner state={reconnecting} onCancel={cancelReconnect} style={{ margin: "4px 6px 4px 28px" }} />
+                  )}
+                  {cOpen && isError(dbList) && reconnecting?.id !== p.id && (
                     <div className="banner error" style={{ margin: "4px 6px 4px 28px" }}>
                       {dbList.error}
                       <div style={{ marginTop: 6 }}>
-                        <button className="btn" onClick={async () => { await api.reconnect(p.id).catch(() => null); loadDbs(p.id); }}>Reconnect</button>
+                        <button className="btn" disabled={reconnecting !== null} onClick={async () => { await reconnect(p.id, p.name, () => api.reconnect(p.id)); loadDbs(p.id); }}>Reconnect</button>
                       </div>
                     </div>
                   )}
@@ -455,8 +460,8 @@ function DropDatabaseDialog({ conn, db, onCancel, onDropped }: { conn: OpenConne
 
 function Quickstart() {
   const [profiles, setProfiles] = useState<ProfileView[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { connecting, error, setError, connect, cancel } = useConnect();
+  const busy = connecting?.id ?? null;
 
   const load = useCallback(() => {
     api.listProfiles().then(setProfiles, (e) => setError(errorText(e)));
@@ -471,18 +476,6 @@ function Quickstart() {
 
   const recent = [...profiles].sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0)).slice(0, 5);
 
-  async function connect(id: string) {
-    setBusy(id);
-    setError(null);
-    try {
-      await api.openConnection(id);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <div style={{ flex: 1, overflow: "auto" }}>
       <div className="col quickstart">
@@ -493,10 +486,11 @@ function Quickstart() {
         </h1>
         <h2>Recent connections</h2>
         <p className="muted">Pick up where you left off. You can keep several connections open at the same time.</p>
+        {connecting && <ConnectingBanner state={connecting} onCancel={cancel} />}
         {error && <div className="banner error selectable">{error}</div>}
         {recent.length === 0 && <p className="muted">No saved connections yet.</p>}
         {recent.map((p) => (
-          <button key={p.id} className="qs-card" onClick={() => connect(p.id)} disabled={busy !== null}>
+          <button key={p.id} className="qs-card" onClick={() => connect(p.id, p.name, () => api.openConnection(p.id))} disabled={busy !== null}>
             <Server size={18} />
             <span className="col" style={{ gap: 2, flex: 1, minWidth: 0, alignItems: "flex-start" }}>
               <span className="row" style={{ gap: 8 }}>

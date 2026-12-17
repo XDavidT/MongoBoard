@@ -187,6 +187,15 @@ export interface PathStatus {
   parentExists: boolean;
 }
 
+/** `connect-progress` event: sent before each connection try, and with `done` when it ends. */
+export interface ConnectProgress {
+  id: string;
+  attempt: number;
+  maxAttempts: number;
+  lastError?: string | null;
+  done: boolean;
+}
+
 /** Errors from Rust arrive as plain strings. */
 export function errorText(e: unknown): string {
   if (typeof e === "string") return e;
@@ -208,6 +217,7 @@ export const api = {
   openConnectionManager: () => invoke<void>("open_connection_manager"),
   openConnectionEditor: (id: string | null) => invoke<void>("open_connection_editor", { id }),
   openConnection: (id: string) => invoke<ServerInfo>("open_connection", { id }),
+  cancelConnect: (id: string) => invoke<void>("cancel_connect", { id }),
   listOpenConnections: () => invoke<OpenConnection[]>("list_open_connections"),
   closeConnection: (id: string) => invoke<void>("close_connection", { id }),
   reconnect: (id: string) => invoke<ServerInfo>("reconnect", { id }),

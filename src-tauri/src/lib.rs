@@ -1,4 +1,5 @@
 mod commands;
+mod connect;
 mod error;
 mod mongo;
 mod profiles;
@@ -22,6 +23,7 @@ pub fn run() {
             profiles::migrate_legacy_file(&path);
             app.manage(profiles::ProfileStore::load(path));
             app.manage(mongo::Sessions::default());
+            app.manage(connect::Connecting::default());
             app.manage(transfer::Jobs::default());
             app.set_menu(build_menu(app.handle())?)?;
             Ok(())
@@ -69,6 +71,7 @@ pub fn run() {
             commands::open_connection_manager,
             commands::open_connection_editor,
             commands::open_connection,
+            commands::cancel_connect,
             commands::list_open_connections,
             commands::close_connection,
             commands::reconnect,

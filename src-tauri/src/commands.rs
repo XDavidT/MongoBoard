@@ -1,5 +1,6 @@
 //! Tauri commands: the API the React frontend calls with `invoke(...)`.
 
+use crate::connect::{self, Connecting};
 use crate::error::{AppError, AppResult};
 use crate::mongo::{
     self, CollectionInfo, DatabaseInfo, FindRequest, FindResult, ServerInfo, Sessions,
@@ -242,18 +243,42 @@ pub async fn open_connection_editor(app: AppHandle, id: Option<Uuid>) -> AppResu
     focus_or_build(&app, &label, url, title, (760.0, 720.0), (620.0, 560.0))
 }
 
+/// Connect a saved profile, retrying network errors (see `connect.rs`).
 async fn connect_profile(
+    app: &AppHandle,
     store: &ProfileStore,
     sessions: &Sessions,
+    connecting: &Connecting,
     profile: &Profile,
 ) -> AppResult<ServerInfo> {
+    // Read the Keychain once, not on every try: each read can show a macOS prompt.
     let password = if profile.auth == AuthKind::Password {
         secrets::get_password(profile.id)?
     } else {
         None
     };
-    let client = mongo::build_client(profile, password).await?;
-    let info = mongo::server_info(&client).await?;
+    let (client, info) = connect::with_retry(
+        connecting,
+        profile.id,
+        connect::RETRY_DELAY,
+        |progress| {
+            let _ = app.emit(connect::CONNECT_PROGRESS, progress);
+        },
+        || {
+            let password = password.clone();
+            async move {
+                let client = mongo::build_client(profile, password).await?;
+                match mongo::server_info(&client).await {
+                    Ok(info) => Ok((client, info)),
+                    Err(e) => {
+                        client.shutdown().await;
+                        Err(e)
+                    }
+                }
+            }
+        },
+    )
+    .await?;
     sessions.insert(profile.id, client, info.clone()).await;
     store.touch(profile.id, now_millis());
     Ok(info)
@@ -265,17 +290,24 @@ pub async fn open_connection(
     app: AppHandle,
     store: State<'_, ProfileStore>,
     sessions: State<'_, Sessions>,
+    connecting: State<'_, Connecting>,
     id: Uuid,
 ) -> AppResult<ServerInfo> {
     let profile = store.get(id).ok_or(AppError::UnknownProfile)?;
     let info = match sessions.list().await.into_iter().find(|(i, _)| *i == id) {
         Some((_, info)) => info,
-        None => connect_profile(&store, &sessions, &profile).await?,
+        None => connect_profile(&app, &store, &sessions, &connecting, &profile).await?,
     };
     let _ = app.emit(CONNECTIONS_CHANGED, ());
     let _ = app.emit(PROFILES_CHANGED, ());
     focus_main(&app);
     Ok(info)
+}
+
+/// The X button while connecting: stop retrying `id`.
+#[tauri::command]
+pub fn cancel_connect(connecting: State<'_, Connecting>, id: Uuid) {
+    connecting.cancel(id);
 }
 
 #[derive(Debug, Serialize)]
@@ -322,10 +354,11 @@ pub async fn reconnect(
     app: AppHandle,
     store: State<'_, ProfileStore>,
     sessions: State<'_, Sessions>,
+    connecting: State<'_, Connecting>,
     id: Uuid,
 ) -> AppResult<ServerInfo> {
     let profile = store.get(id).ok_or(AppError::UnknownProfile)?;
-    let info = connect_profile(&store, &sessions, &profile).await?;
+    let info = connect_profile(&app, &store, &sessions, &connecting, &profile).await?;
     let _ = app.emit(CONNECTIONS_CHANGED, ());
     Ok(info)
 }

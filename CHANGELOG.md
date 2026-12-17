@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.11] - 2026-12-17
+
+### Added
+- 🔄 **Connecting retries automatically**: if the server doesn't answer, MongoBoard tries up to 5 times. A spinner shows **"Connecting to … try 2/5"** with the reason the last try failed, and an **✕** button stops connecting at any time. Wrong passwords and invalid settings fail right away instead of retrying.
+
 ## [0.1.10] - 2026-12-16
 
 ### Added

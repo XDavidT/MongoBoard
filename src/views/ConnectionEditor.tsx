@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, errorText, newProfile, Profile, ServerInfo, AuthKind, EnvTag } from "../api";
 import { Check } from "../components/Icons";
+import { ConnectingBanner, useConnect } from "../components/Connecting";
 
 type Tab = "server" | "auth" | "safety";
 
@@ -16,6 +17,7 @@ export function ConnectionEditor({ id, newId }: { id: string | null; newId: stri
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ ok: true; info: ServerInfo } | { ok: false; error: string } | null>(null);
+  const { connecting, error: connectError, setError: setConnectError, connect, cancel } = useConnect();
 
   useEffect(() => {
     if (!id) return;
@@ -66,6 +68,7 @@ export function ConnectionEditor({ id, newId }: { id: string | null; newId: stri
   async function test() {
     setTesting(true);
     setResult(null);
+    setConnectError(null);
     try {
       setResult({ ok: true, info: await api.testConnection(profile, password) });
     } catch (e) {
@@ -80,7 +83,11 @@ export function ConnectionEditor({ id, newId }: { id: string | null; newId: stri
     setResult(null);
     try {
       const saved = await api.saveProfile(profile, password);
-      if (andConnect) await api.openConnection(saved.id);
+      if (andConnect && !(await connect(saved.id, saved.name, () => api.openConnection(saved.id)))) {
+        // Saved, but not connected (failed or stopped): stay open so the settings can be fixed.
+        setSaving(false);
+        return;
+      }
       await getCurrentWindow().close();
     } catch (e) {
       setResult({ ok: false, error: errorText(e) });
@@ -259,6 +266,8 @@ export function ConnectionEditor({ id, newId }: { id: string | null; newId: stri
           </div>
         )}
 
+        {connecting && <ConnectingBanner state={connecting} onCancel={cancel} />}
+        {connectError && !connecting && <div className="banner error selectable">{connectError}</div>}
         {result && (
           <div className={`banner ${result.ok ? "ok" : "error"} row selectable`}>
             {result.ok ? (
