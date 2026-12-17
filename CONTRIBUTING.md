@@ -15,6 +15,7 @@ Requirements: Node 22+, Rust stable, Xcode Command Line Tools.
 ## ✅ Before opening a PR
 ```sh
 npm run build                     # TypeScript + Vite
+npm test                          # front-end unit tests (vitest)
 cd src-tauri && cargo test        # Rust unit tests
 MONGODB_URI=mongodb://localhost:27017 cargo test -- --include-ignored   # optional: CRUD against a local server
 cargo fmt --check

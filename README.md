@@ -35,12 +35,14 @@ Browse collections in a Studio 3T–style tree, edit documents safely, and conne
 
 ## 🔄 Looking for a Studio 3T, Robo 3T or NoSQLBooster alternative?
 
-MongoBoard covers the everyday work those GUIs are used for: saved connections, a tree view of documents, filtering, safe single-document edits, and backups you can export and import. It's free, open source (MIT), and built for macOS.
+MongoBoard covers the everyday work those GUIs are used for: saved connections, tree and table views of documents, filtering, lookups across collections, safe single-document edits, and backups you can export and import. It's free, open source (MIT), and built for macOS.
 
 | | MongoBoard |
 |---|---|
 | 💸 Price | Free, MIT licensed |
 | 🌲 Studio 3T-style tree view (Key / Value / Type) | ✅ |
+| 📋 NoSQLBooster-style table view with nested columns | ✅ |
+| 🔗 Lookups (`$lookup` joins) right in the query bar | ✅ |
 | ☁️ AWS IAM (`MONGODB-AWS`) sign-in | ✅ |
 | 🔑 Passwords in the macOS Keychain | ✅ |
 | 🛡️ Read-only connections + Production write guard | ✅ |
@@ -67,10 +69,12 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 ### 🌳 Browse
 - 📚 Database → collection sidebar with sizes, views and time-series collections
 - 🌲 **Tree view**: Key / Value / Type columns, expandable nested objects and arrays, type badges, colour-coded values
+- 📋 **Table view**: one row per document, one column per field. Click ▸ on an object column to open it into sub-columns (`driver.id`, `driver.name`…); click an array or object cell to see it as a small tree. Resize columns by dragging; ↑ / ↓ move between rows and ↵ opens the editor
 - `{ }` **JSON view** in mongosh-style shell syntax
 - 🔎 **Filter, projection, sort and limit** with full shell syntax: `ObjectId("…")`, `ISODate("…")`, `/regex/i`, unquoted keys
+- 🔗 **Lookups**: click **Lookup** in the query bar to join another collection (`$lookup`). Pick the collection and the two fields to match (both autocomplete, and the local field is guessed for you, e.g. `drivers` → `driverId`), name the result, and optionally keep only the first match as an object. Add as many lookups as you need; **Copy as aggregation** gives you the pipeline for mongosh or your code
 - 📄 Paging with exact counts and query timing
-- 🔎 **Find in results** (`⌘F`) across the Tree and JSON views, auto-expanding collapsed fields
+- 🔎 **Find in results** (`⌘F`) across the Tree, Table and JSON views, auto-expanding collapsed fields
 - 🖱️ **Right-click** a document or field to copy it as JSON, copy a value, field path or `_id`, or edit / duplicate / delete
 
 ### ✏️ Edit safely
@@ -80,6 +84,7 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 - 🛡️ **Read-only connections** block every write in the backend, not just the UI
 - 🚨 **Production guard**: writes to a Production-tagged connection need a second, explicit confirmation
 - 🙅 `_id` can't be changed by accident (use Duplicate instead)
+- 🧩 With a projection or lookups on, **Edit** and **Duplicate** load the full stored document first, so saving never drops hidden fields or writes joined data
 - 🗑️ **Drop database** with type-the-name confirmation; system databases (`admin`, `local`, `config`) are protected
 
 ### 📦 Export & import (backup and restore)
@@ -107,6 +112,14 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 | Connection Manager | Connection editor |
 |:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/connection-manager-dark.png"><img src="docs/screenshots/connection-manager-light.png" alt="Connection Manager"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/connection-editor-dark.png"><img src="docs/screenshots/connection-editor-light.png" alt="Connection editor"></picture> |
+
+**Table view**: one row per document. Object fields open into sub-columns, and the joined driver from a lookup sits next to the order:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/table-view-dark.png"><img src="docs/screenshots/table-view-light.png" alt="Table view with the driver object opened into columns" width="100%"></picture>
+
+**Lookups**: join another collection from the query bar, with autocomplete for collections and fields:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/lookup-dark.png"><img src="docs/screenshots/lookup-light.png" alt="Lookup row in the query bar joining drivers into orders" width="100%"></picture>
 
 **Editing a document**, with shell syntax and types preserved:
 
@@ -161,7 +174,8 @@ If you use SSO, run `aws sso login --profile <name>` first.
 - [x] Light & dark mode
 - [ ] 🧱 Aggregation pipeline builder (stage-by-stage preview, copy as code)
 - [ ] 📇 Indexes, collection stats and visual `explain()`
-- [ ] 📋 Table view with dynamic columns
+- [x] 📋 Table view with dynamic columns
+- [x] 🔗 Lookups (`$lookup`) in the query bar
 - [x] 📦 Export / import (BSON dump, JSON, gzip)
 - [ ] 📊 CSV export / import
 - [ ] 🧾 Field-by-field document editor
@@ -186,6 +200,7 @@ Needs **Node 22+**, **Rust stable** and the **Xcode Command Line Tools** (`xcode
 <summary><b>🧪 Tests</b></summary>
 
 ```sh
+npm test                                                                # front-end unit tests (vitest)
 cd src-tauri
 cargo test                                                              # unit tests
 MONGODB_URI=mongodb://localhost:27017 cargo test -- --include-ignored   # + CRUD against a real server

@@ -1,15 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, errorText, FindResult, ProfileView, TreeNode } from "../api";
+import { api, errorText, FindRequest, FindResult, Lookup, ProfileView, ResultDoc, TreeNode } from "../api";
 import { TreeView, type FieldInfo, type TreeHit } from "./TreeView";
 import { ContextMenu, copyText, type MenuItem } from "./ContextMenu";
 import { editorIsOpen } from "./CodeEditor";
 import { Highlight, countMatches } from "./Highlight";
 import { DocPanel, PanelMode } from "./DocPanel";
-import { Close, Plus, Search } from "./Icons";
+import { Close, Link, Plus, Search } from "./Icons";
+import { TableView, type TableHit } from "./TableView";
+import { cellValue, tableColumns } from "./table";
+import { LookupBar, emptyLookup } from "./LookupBar";
 
-type ViewMode = "tree" | "json";
+type ViewMode = "tree" | "table" | "json";
 const NEW_DOC = "{\n  \n}";
+const VIEW_KEY = "mongoboard.resultView";
+const VIEW_LABEL: Record<ViewMode, string> = { tree: "Tree", table: "Table", json: "JSON" };
+
+/** New tabs open in the view used last. README screenshots can pick one with VITE_DEMO_RESULT_VIEW. */
+function initialView(): ViewMode {
+  const demo = import.meta.env.VITE_DEMO === "1" ? import.meta.env.VITE_DEMO_RESULT_VIEW : undefined;
+  const saved = demo ?? localStorage.getItem(VIEW_KEY);
+  return saved === "table" || saved === "json" ? saved : "tree";
+}
+
+/** README screenshots: VITE_DEMO_LOOKUP=drivers:driver.id:_id:driver opens the tab with a lookup. */
+function initialLookups(): Lookup[] {
+  const spec = import.meta.env.VITE_DEMO === "1" ? import.meta.env.VITE_DEMO_LOOKUP : undefined;
+  if (!spec) return [];
+  const [from, localField, foreignField, as, first] = String(spec).split(":");
+  return [{ from, localField, foreignField: foreignField || "_id", as: as ?? "", firstOnly: first === "first" }];
+}
 
 interface Props {
   profile: ProfileView;
@@ -27,14 +47,23 @@ export function CollectionView({ profile, db, collection, active }: Props) {
   const [sort, setSort] = useState("");
   const [limit, setLimit] = useState(50);
   const [skip, setSkip] = useState(0);
+  const [lookups, setLookups] = useState<Lookup[]>(initialLookups);
+  const [collections, setCollections] = useState<string[]>([]);
+  const [localFields, setLocalFields] = useState<string[]>([]);
+  const [foreignFields, setForeignFields] = useState<Record<string, string[]>>({});
 
   const [result, setResult] = useState<FindResult | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
 
-  const [viewMode, setViewMode] = useState<ViewMode>("tree");
+  const [viewMode, setViewModeState] = useState<ViewMode>(initialView);
+  const setViewMode = (m: ViewMode) => {
+    setViewModeState(m);
+    localStorage.setItem(VIEW_KEY, m);
+  };
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [openColumns, setOpenColumns] = useState<Set<string>>(new Set());
   const [selectedDoc, setSelectedDoc] = useState<number | null>(null);
   const [panel, setPanel] = useState<PanelMode | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -47,11 +76,25 @@ export function CollectionView({ profile, db, collection, active }: Props) {
   const resultsBox = useRef<HTMLDivElement>(null);
   const q = findOpen ? findQuery : "";
 
-  type Match = { doc: number; tree?: TreeHit; occ?: number };
+  const columns = useMemo(() => (result ? tableColumns(result.docs, openColumns) : []), [result, openColumns]);
+  /** Fields written by lookups → the collection they come from (table headers mark them). */
+  const joined = useMemo(
+    () => new Map(lookups.filter((l) => l.from.trim()).map((l) => [(l.as.trim() || l.from.trim()).split(".")[0], l.from.trim()])),
+    [lookups],
+  );
+
+  type Match = { doc: number; tree?: TreeHit; occ?: number; cell?: TableHit };
   const matches = useMemo<Match[]>(() => {
     if (!q || !result) return [];
     const out: Match[] = [];
-    if (viewMode === "json") {
+    if (viewMode === "table") {
+      result.docs.forEach((d, i) => {
+        for (const c of columns) {
+          const n = countMatches(cellValue(d.tree, c)?.value ?? "", q);
+          for (let k = 0; k < n; k++) out.push({ doc: i, cell: { doc: i, col: c.id, occ: k } });
+        }
+      });
+    } else if (viewMode === "json") {
       result.docs.forEach((d, i) => {
         const n = countMatches(d.shell, q);
         for (let k = 0; k < n; k++) out.push({ doc: i, occ: k });
@@ -67,7 +110,7 @@ export function CollectionView({ profile, db, collection, active }: Props) {
       result.docs.forEach((d, i) => walk(d.tree, `d${i}`, i));
     }
     return out;
-  }, [q, result, viewMode]);
+  }, [q, result, viewMode, columns]);
   const current = matches.length ? matches[Math.min(hit, matches.length - 1)] : null;
 
   useEffect(() => setHit(0), [findQuery, viewMode]);
@@ -112,7 +155,7 @@ export function CollectionView({ profile, db, collection, active }: Props) {
       setLoading(true);
       setQueryError(null);
       try {
-        const r = await api.find(id, { db, collection, filter, projection, sort, skip: nextSkip, limit });
+        const r = await api.find(id, { db, collection, filter, projection, sort, skip: nextSkip, limit, lookups });
         setResult(r);
         setSkip(nextSkip);
         if (!keepSelection) {
@@ -128,8 +171,52 @@ export function CollectionView({ profile, db, collection, active }: Props) {
         setLoading(false);
       }
     },
-    [id, db, collection, filter, projection, sort, limit],
+    [id, db, collection, filter, projection, sort, limit, lookups],
   );
+
+  // Lookup autocomplete: this database's collections and this collection's fields, loaded once.
+  const wantsLookupData = lookups.length > 0;
+  useEffect(() => {
+    if (!wantsLookupData || collections.length) return;
+    api.listCollections(id, db).then((cs) => setCollections(cs.map((c) => c.name)), () => {});
+    api.sampleFields(id, db, collection).then(setLocalFields, () => {});
+  }, [wantsLookupData, collections.length, id, db, collection]);
+  // Fields of each joined collection, once it names one that exists.
+  const fromNames = lookups.map((l) => l.from.trim()).join("\u0000");
+  useEffect(() => {
+    for (const from of fromNames.split("\u0000")) {
+      if (!from || foreignFields[from] || !collections.includes(from)) continue;
+      setForeignFields((f) => ({ ...f, [from]: [] }));
+      api.sampleFields(id, db, from).then((fields) => setForeignFields((f) => ({ ...f, [from]: fields })), () => {});
+    }
+  }, [fromNames, collections, foreignFields, id, db]);
+
+  const request = (): FindRequest => ({ db, collection, filter, projection, sort, skip, limit, lookups });
+
+  /**
+   * A result with a projection or lookups is not the stored document. Edit and Duplicate
+   * load the stored one by _id first, so saving never drops fields or writes joined data.
+   */
+  async function storedDoc(d: ResultDoc): Promise<ResultDoc | null> {
+    if (!projection.trim() && !lookups.length) return d;
+    if (!d.id) return null;
+    const r = await api.find(id, { db, collection, filter: `{ _id: ${d.id} }`, projection: "", sort: "", skip: 0, limit: 1 });
+    return r.docs[0] ?? null;
+  }
+  async function openEdit(d: ResultDoc | null, kind: "edit" | "duplicate") {
+    if (!writable || !d) return;
+    try {
+      const full = await storedDoc(d);
+      if (!full) {
+        setQueryError("That document is no longer in the collection.");
+        return;
+      }
+      if (kind === "edit" && full.id) setPanel({ kind: "edit", docId: full.id, text: full.shell, label: full.id });
+      if (kind === "duplicate") setPanel({ kind: "duplicate", text: full.shellWithoutId });
+    } catch (e) {
+      setQueryError(errorText(e));
+    }
+  }
 
   // First load when the tab opens.
   const loaded = useRef(false);
@@ -165,9 +252,8 @@ export function CollectionView({ profile, db, collection, active }: Props) {
   }
 
   const startAdd = () => writable && setPanel({ kind: "add", text: NEW_DOC });
-  const startEdit = () =>
-    writable && selected?.id && setPanel({ kind: "edit", docId: selected.id, text: selected.shell, label: selected.id });
-  const startDuplicate = () => writable && selected && setPanel({ kind: "duplicate", text: selected.shellWithoutId });
+  const startEdit = () => selected?.id && openEdit(selected, "edit");
+  const startDuplicate = () => openEdit(selected, "duplicate");
   const startDelete = () => writable && selected?.id && setPanel({ kind: "delete", docId: selected.id, label: selected.id });
 
   async function copy(text: string, what: string) {
@@ -194,8 +280,8 @@ export function CollectionView({ profile, db, collection, active }: Props) {
     if (d.id) items.push({ label: "Copy _id", onSelect: () => copy(d.id!, "_id") });
     items.push(
       "separator",
-      { label: "Edit document…", disabled: !writable || !d.id, onSelect: () => setPanel({ kind: "edit", docId: d.id!, text: d.shell, label: d.id! }) },
-      { label: "Duplicate document…", disabled: !writable, onSelect: () => setPanel({ kind: "duplicate", text: d.shellWithoutId }) },
+      { label: "Edit document…", disabled: !writable || !d.id, onSelect: () => openEdit(d, "edit") },
+      { label: "Duplicate document…", disabled: !writable, onSelect: () => openEdit(d, "duplicate") },
       { label: "Delete document…", danger: true, disabled: !writable || !d.id, onSelect: () => setPanel({ kind: "delete", docId: d.id!, label: d.id! }) },
     );
     return items;
@@ -272,7 +358,32 @@ export function CollectionView({ profile, db, collection, active }: Props) {
               ))}
             </select>
           </label>
+          <button
+            className="btn"
+            style={{ height: 32, flex: "none" }}
+            title="Join documents from another collection ($lookup)"
+            onClick={() => setLookups((ls) => [...ls, emptyLookup()])}
+          >
+            <Link size={12} /> Lookup
+          </button>
         </div>
+        {lookups.length > 0 && (
+          <LookupBar
+            lookups={lookups}
+            onChange={setLookups}
+            collections={collections}
+            localFields={localFields}
+            foreignFields={foreignFields}
+            onRun={() => runQuery(0)}
+            onCopyPipeline={async () => {
+              try {
+                await copy(await api.findPipeline(request()), "aggregation pipeline");
+              } catch (e) {
+                setQueryError(errorText(e));
+              }
+            }}
+          />
+        )}
       </div>
 
       <div className="toolbar" style={{ padding: "8px 16px" }}>
@@ -282,14 +393,14 @@ export function CollectionView({ profile, db, collection, active }: Props) {
           className="row"
           style={{ padding: 2, gap: 0, borderRadius: 7, background: "var(--hover)", border: "1px solid var(--border)" }}
         >
-          {(["tree", "json"] as ViewMode[]).map((m) => (
+          {(["tree", "table", "json"] as ViewMode[]).map((m) => (
             <button
               key={m}
               aria-pressed={viewMode === m}
               onClick={() => setViewMode(m)}
               className={`seg ${viewMode === m ? "on" : ""}`}
             >
-              {m === "tree" ? "Tree" : "JSON"}
+              {VIEW_LABEL[m]}
             </button>
           ))}
         </div>
@@ -337,7 +448,7 @@ export function CollectionView({ profile, db, collection, active }: Props) {
             <input
               ref={findInput}
               aria-label="Find in results"
-              placeholder={viewMode === "json" ? "Find in JSON" : "Find in keys and values"}
+              placeholder={viewMode === "json" ? "Find in JSON" : viewMode === "table" ? "Find in table values" : "Find in keys and values"}
               value={findQuery}
               spellCheck={false}
               onChange={(e) => setFindQuery(e.target.value)}
@@ -391,9 +502,31 @@ export function CollectionView({ profile, db, collection, active }: Props) {
                 onRowContextMenu={(e, doc, field) => setMenu({ x: e.clientX, y: e.clientY, doc, field })}
                 onOpenDoc={(i) => {
                   setSelectedDoc(i);
-                  const d = result.docs[i];
-                  if (writable && d.id) setPanel({ kind: "edit", docId: d.id, text: d.shell, label: d.id });
+                  if (result.docs[i].id) openEdit(result.docs[i], "edit");
                 }}
+              />
+            )}
+            {result && result.docs.length > 0 && viewMode === "table" && (
+              <TableView
+                docs={result.docs}
+                columns={columns}
+                onToggleColumn={(col) =>
+                  setOpenColumns((s) => {
+                    const next = new Set(s);
+                    if (next.has(col)) next.delete(col);
+                    else next.add(col);
+                    return next;
+                  })
+                }
+                joined={joined}
+                selectedDoc={selectedDoc}
+                onSelectDoc={setSelectedDoc}
+                onOpenDoc={(i) => {
+                  setSelectedDoc(i);
+                  if (result.docs[i].id) openEdit(result.docs[i], "edit");
+                }}
+                find={q ? { query: q, current: current?.cell ?? null } : undefined}
+                onCellContextMenu={(e, doc, field) => setMenu({ x: e.clientX, y: e.clientY, doc, field })}
               />
             )}
             {result && result.docs.length > 0 && viewMode === "json" && (
@@ -424,6 +557,7 @@ export function CollectionView({ profile, db, collection, active }: Props) {
               </span>
             )}
             <span className="spacer" />
+            {lookups.length > 0 && <span>{lookups.length === 1 ? "1 lookup" : `${lookups.length} lookups`} · aggregation</span>}
             {!writable && <span>Read-only connection</span>}
           </div>
         </div>

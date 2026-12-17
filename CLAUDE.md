@@ -14,6 +14,7 @@ Desktop MongoDB client (Tauri 2 + React/TS + official `mongodb` Rust crate). The
 ## Checks before committing
 ```sh
 npm run build                       # tsc + vite
+npm test                            # front-end unit tests (vitest)
 cd src-tauri && cargo test          # unit tests
 MONGODB_URI=… cargo test -- --include-ignored   # CRUD integration (CI runs this with a mongo:8 service)
 ```

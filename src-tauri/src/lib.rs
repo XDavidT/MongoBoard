@@ -79,6 +79,8 @@ pub fn run() {
             commands::list_collections,
             commands::find,
             commands::count_documents,
+            commands::find_pipeline,
+            commands::sample_fields,
             commands::format_document,
             commands::to_extended_json,
             commands::insert_document,

@@ -57,7 +57,7 @@ pub fn parse_document(input: &str) -> Result<Document, ParseError> {
     }
 }
 
-#[allow(dead_code)] // used by the aggregation builder (next milestone)
+#[allow(dead_code)] // only the tests read pipelines back for now
 /// Parse an aggregation pipeline (`[ { … }, … ]`).
 pub fn parse_pipeline(input: &str) -> Result<Vec<Document>, ParseError> {
     match parse_value(input)? {

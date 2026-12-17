@@ -392,6 +392,23 @@ pub async fn find(
     mongo::find(&sessions.get(id).await?, request).await
 }
 
+/// The aggregation a find with lookups runs, as shell text ("Copy as aggregation").
+#[tauri::command]
+pub fn find_pipeline(request: FindRequest) -> AppResult<String> {
+    mongo::pipeline_text(&request)
+}
+
+/// Field paths from a collection's first documents, for lookup autocomplete.
+#[tauri::command]
+pub async fn sample_fields(
+    sessions: State<'_, Sessions>,
+    id: Uuid,
+    db: String,
+    collection: String,
+) -> AppResult<Vec<String>> {
+    mongo::sample_fields(&sessions.get(id).await?, &db, &collection).await
+}
+
 #[tauri::command]
 pub async fn count_documents(
     sessions: State<'_, Sessions>,

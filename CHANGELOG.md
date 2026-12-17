@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.12] - 2026-12-17
+
+### Added
+- 📋 **Table view**: a third result view next to Tree and JSON, with one row per document and one column per field. Click ▸ on an object column to open it into sub-columns (`driver.id`, `driver.name`…) and ▾ to close it again; click an array or object cell to see it as a small tree. Drag a column edge to resize it, use ↑ / ↓ to move between rows and ↵ to edit. `⌘F` finds values in the table, and new tabs open in the view you used last.
+- 🔗 **Lookups**: a **Lookup** button in the query bar joins another collection into each result (`$lookup`). Choose the collection and the two fields to match, with autocomplete for both and a guess for the local field (`drivers` → `driverId`). Name the joined field, keep only the first match if you like, and add as many lookups as you need. Filter, sort and limit apply to the collection you're browsing; Project applies after the join, so you can pick joined fields too. **Copy as aggregation** copies the pipeline.
+
+### Fixed
+- 🧩 With a projection or lookups on, **Edit** and **Duplicate** now load the full stored document first. Before, saving an edit made from projected results could drop the fields the projection hid.
+
 ## [0.1.11] - 2026-12-17
 
 ### Added

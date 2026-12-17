@@ -5,7 +5,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 const invoke: typeof tauriInvoke =
   import.meta.env.VITE_DEMO === "1"
     ? (cmd, args) =>
-        cmd.startsWith("open_connection_") || cmd === "open_transfer_wizard" || cmd === "parse_connection_string" || cmd === "to_extended_json"
+        cmd.startsWith("open_connection_") || cmd === "open_transfer_wizard" || cmd === "parse_connection_string" || cmd === "to_extended_json" || cmd === "find_pipeline"
           ? tauriInvoke(cmd, args) // window management and pure parsing stay real in demo mode
           : import("./demo").then((m) => m.demoInvoke(cmd, args as Record<string, unknown>))
     : tauriInvoke;
@@ -98,6 +98,19 @@ export interface FindRequest {
   sort: string;
   skip: number;
   limit: number;
+  /** Joins to other collections; the query then runs as an aggregation. */
+  lookups?: Lookup[];
+}
+
+/** One `$lookup`: documents of `from` whose `foreignField` equals this document's `localField`, written to `as`. */
+export interface Lookup {
+  from: string;
+  localField: string;
+  foreignField: string;
+  /** Defaults to `from` when empty. */
+  as: string;
+  /** Keep only the first match, as an object. */
+  firstOnly: boolean;
 }
 
 export type TransferFormat = "bson" | "json";
@@ -224,6 +237,8 @@ export const api = {
   listDatabases: (id: string) => invoke<DatabaseInfo[]>("list_databases", { id }),
   listCollections: (id: string, db: string) => invoke<CollectionInfo[]>("list_collections", { id, db }),
   find: (id: string, request: FindRequest) => invoke<FindResult>("find", { id, request }),
+  findPipeline: (request: FindRequest) => invoke<string>("find_pipeline", { request }),
+  sampleFields: (id: string, db: string, collection: string) => invoke<string[]>("sample_fields", { id, db, collection }),
   countDocuments: (id: string, db: string, collection: string, filter: string) =>
     invoke<number>("count_documents", { id, db, collection, filter }),
   formatDocument: (text: string) => invoke<string>("format_document", { text }),

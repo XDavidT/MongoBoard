@@ -287,3 +287,34 @@ mark.find-hit.current { background: var(--t-bool); color: var(--bg); box-shadow:
 .review dt { color: var(--muted); }
 .review dd { margin: 0; word-break: break-word; }
 .banner.warn { background: var(--warn-soft); color: var(--warn-text); }
+
+/* Table view */
+.table-view { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12px; min-width: 100%; outline: none; }
+.table-view th, .table-view td { border-right: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); padding: 0 10px; height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.table-view thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-2); color: var(--text-2); font-weight: 600; border-bottom: 1px solid var(--border); padding-right: 6px; }
+.table-view .th-inner { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.table-view .th-label { overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-weight: 600; }
+.table-view .th-label .muted { font-weight: 400; }
+.table-view .join-mark { display: flex; color: var(--accent-strong); flex: none; }
+.table-view .col-resize { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 3; }
+.table-view thead th { overflow: visible; }
+.table-view th.row-no, .table-view td.row-no { position: sticky; left: 0; z-index: 1; background: var(--panel-2); color: var(--muted); text-align: right; font-family: var(--mono); padding: 0 8px; }
+.table-view thead th.row-no { z-index: 3; }
+.table-view tbody tr:nth-child(even) td { background-color: var(--zebra); }
+.table-view tbody tr:nth-child(even) td.row-no, .table-view tbody td.row-no { background-color: var(--panel-2); }
+.table-view tbody tr.selected td { background-color: var(--accent-soft); }
+.table-view tbody tr.selected td.row-no { color: var(--accent-strong); font-weight: 600; }
+.table-view td.missing { background-image: linear-gradient(135deg, transparent 47%, var(--border-soft) 47%, var(--border-soft) 53%, transparent 53%); background-size: 8px 8px; opacity: 0.6; }
+.table-view .cell-open { border: 0; background: transparent; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.table-view:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.value-popover { position: fixed; z-index: 60; width: 420px; max-width: calc(100vw - 16px); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); font-size: 12px; }
+.pop-row { display: flex; align-items: center; gap: 6px; min-height: 24px; padding-right: 10px; }
+.pop-key { color: var(--text-2); flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Lookups in the query bar */
+.lookup-row { gap: 8px; }
+.lookup-row .input { height: 32px; gap: 8px; }
+.lookup-row .input input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 12px; color: var(--text); }
+.lookup-word { font-size: 11px; color: var(--muted); flex: none; }
+.lookup-chip { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent-strong); background: var(--accent-soft); border-radius: 5px; padding: 3px 7px; flex: none; display: flex; align-items: center; gap: 5px; }
