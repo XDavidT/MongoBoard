@@ -10,6 +10,9 @@ import { Close, Link, Plus, Search } from "./Icons";
 import { TableView, type TableHit } from "./TableView";
 import { cellValue, tableColumns } from "./table";
 import { LookupBar, emptyLookup } from "./LookupBar";
+import { QueryInput } from "./QueryInput";
+import { mergeFields, pagePaths, type QueryKind } from "./complete";
+import { sampledFields } from "./fieldCache";
 
 type ViewMode = "tree" | "table" | "json";
 const NEW_DOC = "{\n  \n}";
@@ -51,6 +54,9 @@ export function CollectionView({ profile, db, collection, active }: Props) {
   const [collections, setCollections] = useState<string[]>([]);
   const [localFields, setLocalFields] = useState<string[]>([]);
   const [foreignFields, setForeignFields] = useState<Record<string, string[]>>({});
+  /** Field names for query autocomplete: sampled from the collection, loaded on first use. */
+  const [sampled, setSampled] = useState<string[] | null>(null);
+  const wantFields = useRef(false);
 
   const [result, setResult] = useState<FindResult | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
@@ -77,6 +83,16 @@ export function CollectionView({ profile, db, collection, active }: Props) {
   const q = findOpen ? findQuery : "";
 
   const columns = useMemo(() => (result ? tableColumns(result.docs, openColumns) : []), [result, openColumns]);
+  const queryFields = useMemo(
+    () => (sampled === null ? null : mergeFields(sampled, result && !lookups.length ? pagePaths(result.docs) : [])),
+    [sampled, result, lookups.length],
+  );
+  const loadQueryFields = useCallback(() => {
+    if (wantFields.current) return;
+    wantFields.current = true;
+    sampledFields(id, db, collection).then(setSampled, () => setSampled([]));
+  }, [id, db, collection]);
+
   /** Fields written by lookups → the collection they come from (table headers mark them). */
   const joined = useMemo(
     () => new Map(lookups.filter((l) => l.from.trim()).map((l) => [(l.as.trim() || l.from.trim()).split(".")[0], l.from.trim()])),
@@ -310,22 +326,18 @@ export function CollectionView({ profile, db, collection, active }: Props) {
     };
   }, [active]);
 
-  const queryInput = (label: string, value: string, set: (v: string) => void, flex: string, placeholder = "") => (
-    <label className="row input" style={{ flex, height: 32, gap: 10 }}>
-      <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.04em" }}>{label}</span>
-      <input
-        className="mono"
-        aria-label={label}
-        value={value}
-        placeholder={placeholder}
-        spellCheck={false}
-        onChange={(e) => set(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") runQuery(0);
-        }}
-        style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", outline: "none", fontSize: 12 }}
-      />
-    </label>
+  const queryInput = (label: string, kind: QueryKind, value: string, set: (v: string) => void, flex: string, placeholder = "") => (
+    <QueryInput
+      label={label}
+      kind={kind}
+      value={value}
+      onChange={set}
+      onRun={() => runQuery(0)}
+      fields={queryFields}
+      onWantFields={loadQueryFields}
+      flex={flex}
+      placeholder={placeholder}
+    />
   );
 
   const from = result && result.docs.length ? result.skip + 1 : 0;
@@ -335,14 +347,14 @@ export function CollectionView({ profile, db, collection, active }: Props) {
     <div className="col" style={{ flex: 1, minHeight: 0 }}>
       <div className="col" style={{ padding: "12px 16px", gap: 8, borderBottom: "1px solid var(--border)" }}>
         <div className="row">
-          {queryInput("FILTER", filter, setFilter, "1 1 420px", '{ status: "active" }')}
+          {queryInput("FILTER", "filter", filter, setFilter, "1 1 420px", '{ status: "active" }')}
           <button className="btn primary" style={{ height: 32 }} onClick={() => runQuery(0)} disabled={loading}>
             {loading ? "Running…" : "Run ⌘↵"}
           </button>
         </div>
         <div className="row">
-          {queryInput("PROJECT", projection, setProjection, "2 1 220px", "{ name: 1 }")}
-          {queryInput("SORT", sort, setSort, "1 1 160px", "{ _id: -1 }")}
+          {queryInput("PROJECT", "project", projection, setProjection, "2 1 220px", "{ name: 1 }")}
+          {queryInput("SORT", "sort", sort, setSort, "1 1 160px", "{ _id: -1 }")}
           <label className="row input" style={{ flex: "0 0 130px", height: 32, gap: 8 }}>
             <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--muted)" }}>LIMIT</span>
             <select

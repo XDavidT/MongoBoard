@@ -393,17 +393,51 @@ pub fn field_paths(docs: &[Document]) -> Vec<String> {
     out
 }
 
-/// Field paths from the first documents of a collection.
+/// Field paths from a random sample of a collection (autocomplete for lookups and the query boxes).
+/// Falls back to the first documents where `$sample` isn't allowed.
 pub async fn sample_fields(client: &Client, db: &str, collection: &str) -> AppResult<Vec<String>> {
     let coll = client.database(db).collection::<Document>(collection);
-    let docs: Vec<Document> = coll
-        .find(doc! {})
-        .limit(50)
-        .max_time(QUERY_TIMEOUT)
-        .await?
-        .try_collect()
-        .await?;
-    Ok(field_paths(&docs))
+    let sampled: Result<Vec<Document>, mongodb::error::Error> = async {
+        coll.aggregate(vec![doc! { "$sample": { "size": 100 } }])
+            .max_time(QUERY_TIMEOUT)
+            .await?
+            .try_collect()
+            .await
+    }
+    .await;
+    let docs = match sampled {
+        Ok(docs) => docs,
+        Err(_) => {
+            coll.find(doc! {})
+                .limit(50)
+                .max_time(QUERY_TIMEOUT)
+                .await?
+                .try_collect()
+                .await?
+        }
+    };
+    Ok(sorted_paths(field_paths(&docs)))
+}
+
+/// `_id` first, then root fields in the order first seen, each followed by its nested paths.
+pub fn sorted_paths(paths: Vec<String>) -> Vec<String> {
+    let root = |p: &str| p.split('.').next().unwrap_or("").to_string();
+    let mut roots: Vec<String> = Vec::new();
+    for p in &paths {
+        let r = root(p);
+        if !roots.contains(&r) {
+            roots.push(r);
+        }
+    }
+    if let Some(i) = roots.iter().position(|r| r == "_id") {
+        let id = roots.remove(i);
+        roots.insert(0, id);
+    }
+    let mut out = Vec::with_capacity(paths.len());
+    for r in roots {
+        out.extend(paths.iter().filter(|p| root(p) == r).cloned());
+    }
+    out
 }
 
 #[derive(Debug, Serialize)]
@@ -953,6 +987,17 @@ mod lookup_tests {
                 "tenant",
                 "tags"
             ]
+        );
+    }
+
+    #[test]
+    fn sorted_paths_put_id_first_and_keep_nested_with_their_root() {
+        let paths = ["email", "address", "_id", "name", "address.city"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(
+            sorted_paths(paths),
+            ["_id", "email", "address", "address.city", "name"]
         );
     }
 }

@@ -43,6 +43,7 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 | 🌲 Studio 3T-style tree view (Key / Value / Type) | ✅ |
 | 📋 NoSQLBooster-style table view with nested columns | ✅ |
 | 🔗 Lookups (`$lookup` joins) right in the query bar | ✅ |
+| 💡 Field-name autocomplete in the filter | ✅ |
 | ☁️ AWS IAM (`MONGODB-AWS`) sign-in | ✅ |
 | 🔑 Passwords in the macOS Keychain | ✅ |
 | 🛡️ Read-only connections + Production write guard | ✅ |
@@ -72,6 +73,7 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 - 📋 **Table view**: one row per document, one column per field. Click ▸ on an object column to open it into sub-columns (`driver.id`, `driver.name`…); click an array or object cell to see it as a small tree. Resize columns by dragging; ↑ / ↓ move between rows and ↵ opens the editor
 - `{ }` **JSON view** in mongosh-style shell syntax
 - 🔎 **Filter, projection, sort and limit** with full shell syntax: `ObjectId("…")`, `ISODate("…")`, `/regex/i`, unquoted keys
+- 💡 **Field autocomplete** in Filter, Project and Sort: start typing a key and the collection's field names appear (sampled from its documents, nested paths like `address.city` included). `Tab` or `↵` inserts the field with its colon; type `$` for operators like `$in`, `$gt` or `$or`, and press `⌃Space` to open the list anywhere
 - 🔗 **Lookups**: click **Lookup** in the query bar to join another collection (`$lookup`). Pick the collection and the two fields to match (both autocomplete, and the local field is guessed for you, e.g. `drivers` → `driverId`), name the result, and optionally keep only the first match as an object. Add as many lookups as you need; **Copy as aggregation** gives you the pipeline for mongosh or your code
 - 📄 Paging with exact counts and query timing
 - 🔎 **Find in results** (`⌘F`) across the Tree, Table and JSON views, auto-expanding collapsed fields
@@ -120,6 +122,10 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 **Lookups**: join another collection from the query bar, with autocomplete for collections and fields:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/lookup-dark.png"><img src="docs/screenshots/lookup-light.png" alt="Lookup row in the query bar joining drivers into orders" width="100%"></picture>
+
+**Field autocomplete**: start typing a key in the filter and the collection's fields appear, nested paths included:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/filter-autocomplete-dark.png"><img src="docs/screenshots/filter-autocomplete-light.png" alt="Filter box suggesting status, stops and stops.zip after typing st" width="100%"></picture>
 
 **Editing a document**, with shell syntax and types preserved:
 
