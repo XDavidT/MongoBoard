@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.13] - 2026-12-23
 
 ### Added
 - 💡 **Field autocomplete** in the Filter, Project and Sort boxes. Start typing a key, for example `em` in `users`, and the collection's field names appear, root fields first, then nested paths like `address.city` (quoted for you). `Tab` or `↵` inserts the field and its colon, ↑ / ↓ choose, `Esc` closes, and `⌃Space` opens the list anywhere. In the filter, typing `$` suggests operators (`$in`, `$gt`, `$exists`, `$regex`, `$or`…) with the brackets filled in. Field names come from a random sample of 100 documents plus the page you're looking at, and are kept for a few minutes per collection.
