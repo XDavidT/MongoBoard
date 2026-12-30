@@ -63,7 +63,7 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 - 📇 **Connection Manager** pop-up (`⌘⇧C`) to connect, add, edit, duplicate or delete; connections are grouped by environment (Production / Non-production / Local)
 - 🔗 Paste any `mongodb://` or `mongodb+srv://` string, **even a Studio 3T or Compass export**: user, password, auth settings and name are filled in for you, and tool-specific junk is stripped. Atlas, replica sets and sharded clusters all work
 - 🔑 **Username & password (SCRAM)**: passwords live in the **macOS Keychain**, never in a config file
-- ☁️ **AWS IAM (`MONGODB-AWS`)**: use your default AWS credential chain, `aws login`, SSO, an attached role, or any named profile from `~/.aws`
+- ☁️ **AWS IAM (`MONGODB-AWS`)**: use your default AWS credential chain, `aws login`, SSO, an attached role, or any named profile from `~/.aws` ([how](#%EF%B8%8F-aws-iam-sign-in))
 - 🧪 **Test before you save**: shows server version, topology and latency
 - 🏷️ **Environment tags** (Production · QA · Dev · Local) shown on every window, so you always know where you are
 
@@ -160,15 +160,36 @@ MongoBoard covers the everyday work those GUIs are used for: saved connections, 
 4. **Test** → **Save & connect**. The connection appears in the sidebar; click a collection to open it in a tab.
 5. Next time, reconnect from the **Quickstart** tab or **Connect…** (`⌘⇧C`).
 
-<details>
-<summary><b>☁️ Using AWS IAM with Atlas</b></summary>
+See [AWS IAM sign-in](#%EF%B8%8F-aws-iam-sign-in) below to connect with your AWS identity instead of a password.
 
-1. In Atlas, add a **database user** with authentication method **AWS IAM** and the ARN of your role or user.
-2. In MongoBoard, choose **AWS IAM** and either leave *AWS profile* empty (uses the default credential chain: env vars, `~/.aws`, `aws login`, SSO, instance role) or type a profile name from `~/.aws/config`.
-3. Your connection string doesn't need a username or password. MongoBoard sets `authMechanism=MONGODB-AWS` for you.
+## ☁️ AWS IAM sign-in
 
-If you sign in with the AWS CLI, run `aws login` (or `aws sso login --profile <name>` for SSO) first. Short-lived credentials refresh on their own while you stay connected.
-</details>
+MongoBoard can sign in with your AWS identity (`MONGODB-AWS`), so you don't keep a database password.
+
+**Set up once**
+
+1. In Atlas, add a **database user** with authentication method **AWS IAM** and the ARN of your IAM role or user. It lives in the `$external` database.
+2. In MongoBoard, open the connection, go to **Authentication** and choose **AWS IAM**. The connection string doesn't need a username or password; MongoBoard sets `authMechanism=MONGODB-AWS` and `authSource=$external` for you.
+
+**Where the credentials come from**
+
+- **AWS profile left empty:** the standard AWS credential chain: environment variables, `~/.aws/credentials` and `~/.aws/config`, `aws login`, SSO, `credential_process`, assume-role profiles, or the ECS/EC2 role.
+- **AWS profile set:** that profile from `~/.aws/config`, for example `prod-admin`.
+
+**Signing in with the AWS CLI**
+
+- **`aws login`** (v0.1.14 and later): run `aws login`, then connect. MongoBoard reads the `login_session` the CLI writes to your profile.
+- **SSO:** run `aws sso login --profile <name>` first, then use that profile.
+
+Short-lived credentials renew on their own while you stay connected. If sign-in fails, the error shows the reason from AWS (for example an expired session); sign in again with the CLI and reconnect.
+
+> [!TIP]
+> On an older version, or with a setup MongoBoard can't read, let the CLI hand over the credentials. Add a profile to `~/.aws/config` and type `mongoboard` in the AWS profile field:
+> ```ini
+> [profile mongoboard]
+> credential_process = /opt/homebrew/bin/aws configure export-credentials --format process
+> ```
+> Use the full path from `which aws`, because apps opened from Finder don't get your shell's `PATH`.
 
 ## 🗺️ Roadmap
 
