@@ -245,7 +245,7 @@ export function ConnectionEditor({ id, newId }: { id: string | null; newId: stri
                   <input className="input" value={profile.awsProfile ?? ""} onChange={(e) => set("awsProfile", e.target.value)} placeholder="default credential chain" />
                 </label>
                 <p className="muted" style={{ margin: 0, maxWidth: 560, lineHeight: 1.5 }}>
-                  Leave empty to use the standard AWS credential chain (environment variables, ~/.aws files, SSO, or an attached IAM role).
+                  Leave empty to use the standard AWS credential chain (environment variables, ~/.aws files, aws login, SSO, or an attached IAM role).
                   Or enter a profile name from ~/.aws/config. The IAM role must be added as a database user on the cluster ($external).
                 </p>
               </div>

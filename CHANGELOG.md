@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.14] - 2026-12-30
+
+### Fixed
+- ☁️ **AWS IAM works after `aws login`.** Signing in with the AWS CLI's `aws login` writes a `login_session` line to `~/.aws/config`, and MongoBoard failed with "the credentials provider was not properly configured". It now reads these sessions, both with the AWS profile field empty and with a named profile.
+- 🔁 AWS credentials refresh while you stay connected. Before, a named profile's credentials were read once, so short-lived ones (`aws login`, SSO) stopped working for new connections after they expired.
+- 💬 AWS credential errors now show the underlying reason (for example an expired session) instead of only the first line.
+
 ## [0.1.13] - 2026-12-23
 
 ### Added

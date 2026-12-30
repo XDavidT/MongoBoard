@@ -1,3 +1,4 @@
+mod aws;
 mod commands;
 mod connect;
 mod error;

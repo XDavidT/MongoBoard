@@ -105,29 +105,12 @@ async fn aws_credential(aws_profile: Option<&str>) -> AppResult<Credential> {
     let mut credential = Credential::default();
     credential.mechanism = Some(AuthMechanism::MongoDbAws);
     credential.source = Some("$external".into());
-
-    // With no named profile the driver resolves AWS credentials itself (env, ~/.aws, SSO, ECS/EC2 role).
-    let Some(name) = aws_profile.map(str::trim).filter(|s| !s.is_empty()) else {
-        return Ok(credential);
-    };
-
-    use aws_credential_types::provider::ProvideCredentials;
-    let config = aws_config::defaults(aws_config::BehaviorVersion::latest())
-        .profile_name(name)
-        .load()
-        .await;
-    let provider = config
-        .credentials_provider()
-        .ok_or_else(|| AppError::msg(format!("AWS profile \"{name}\" has no credentials")))?;
-    let creds = provider
-        .provide_credentials()
-        .await
-        .map_err(|e| AppError::msg(format!("AWS profile \"{name}\": {e}")))?;
-    credential.username = Some(creds.access_key_id().to_string());
-    credential.password = Some(creds.secret_access_key().to_string());
-    if let Some(token) = creds.session_token() {
-        credential.mechanism_properties = Some(doc! { "AWS_SESSION_TOKEN": token });
-    }
+    // Empty profile = the default AWS chain (env, ~/.aws incl. `aws login` and SSO, ECS/EC2 role).
+    credential.aws_credential_provider = Some(
+        crate::aws::credentials_provider(aws_profile)
+            .await
+            .map_err(AppError::msg)?,
+    );
     Ok(credential)
 }
 
